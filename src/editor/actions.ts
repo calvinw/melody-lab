@@ -89,13 +89,13 @@ export function randomBars(): [number, number] {
   const s = get(), loop = loopOf(s) ?? [0, endOf(s.song)]
   return [Math.floor(loop[0] / BAR), Math.ceil(loop[1] / BAR)]
 }
-/** Any pitches at all. With the snap on they land snapped, with outlines where they were. */
+/** Any notes of the key. With the snap on they land snapped, with outlines where they were. */
 export function randomise() {
   const { song, feel, rules } = get(), [from, to] = randomBars()
   // the notes that stay are settled first, so only the new ones get an outline
   const kept = settle(song.notes, shown()).filter((n) => n.start < from * BAR || n.start >= to * BAR)
   let id = nextId(song.notes)
-  edit({ notes: [...kept, ...randomMelody(from, to, feel).map((n) => ({ ...n, id: id++ }))] }, { selected: new Set(), trace: rules.snap })
+  edit({ notes: [...kept, ...randomMelody(ruleSong(song), from, to, feel).map((n) => ({ ...n, id: id++ }))] }, { selected: new Set(), trace: rules.snap })
   if (rules.snap) sayMoved()
 }
 export const clear = () => edit({ notes: [] }, { selected: new Set(), message: 'Cleared. Undo brings it back.' })

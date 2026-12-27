@@ -19,7 +19,7 @@ npm run build    # the finished site, in dist/
 |---|---|
 | `src/rules/rules.ts` | The melody rules. Drawn notes in, placed notes out, each with its reason. |
 | `src/rules/cases.json` | Worked examples: notes in, expected pitches and reasons out. |
-| `src/rules/generate.ts` | The random melody generator: any pitches, for the rules to work on. |
+| `src/rules/generate.ts` | The random melody generator: any notes of the key, for the rules to work on. |
 | `src/rules/theory.ts` | Keys, scales, chords, progressions. |
 | `src/editor/` | The piano roll, keys and mouse, and the editing operations. |
 | `src/player.ts`, `src/midi.ts` | Sound and MIDI export. |

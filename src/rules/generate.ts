@@ -1,6 +1,7 @@
-// A random melody for the rules to work on: two one-bar rhythms in turn and an ending, with any pitches at all. It knows
-// nothing of the key or the chords. `rand` is passed in, so a test can replay the same tune.
-import { BAR, PPQ, type Note } from './theory.ts'
+// A random melody for the rules to work on: two one-bar rhythms in turn and an ending, with any notes of the key. It
+// does not aim for the chords (over V in minor the key has its raised seventh, as in the rules). `rand` is passed in, so a test can replay the same tune.
+import { BAR, chordAt, pc, PPQ, scaleOver, type Note } from './theory.ts'
+import type { Song } from './rules.ts'
 
 export type Feel = 'calm' | 'medium' | 'busy'
 // lengths in eighth notes; a negative length is a rest
@@ -13,7 +14,7 @@ const ENDINGS = [[2, 2, 4], [1, 1, 2, 4], [2, 6], [3, 1, 4]]
 const LOW = 57, HIGH = 81, LEAP = 5
 
 /** New notes for the bars from `fromBar` up to `toBar`. */
-export function randomMelody(fromBar: number, toBar: number, feel: Feel, rand: () => number = Math.random): Omit<Note, 'id'>[] {
+export function randomMelody(song: Song, fromBar: number, toBar: number, feel: Feel, rand: () => number = Math.random): Omit<Note, 'id'>[] {
   const pick = <T,>(list: T[]) => list[Math.floor(rand() * list.length)]
   const a = pick(RHYTHMS[feel])
   let b = pick(RHYTHMS[feel])
@@ -28,10 +29,11 @@ export function randomMelody(fromBar: number, toBar: number, feel: Feel, rand: (
     }
   }
 
-  // the pitches: any semitone, up to a fourth from the one before
+  // the pitches: any note of the key, up to a fourth from the one before
   let key = 64 + Math.floor(rand() * 12)
   return slots.map((s) => {
-    const near = Array.from({ length: 2 * LEAP + 1 }, (_, k) => key - LEAP + k).filter((k) => k !== key && k >= LOW && k <= HIGH)
+    const scale = scaleOver(song.tonic, song.mode, chordAt(song.blocks, s.start))
+    const near = Array.from({ length: 2 * LEAP + 1 }, (_, k) => key - LEAP + k).filter((k) => k !== key && k >= LOW && k <= HIGH && scale.includes(pc(k)))
     key = pick(near)
     return { ...s, key }
   })

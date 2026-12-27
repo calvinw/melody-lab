@@ -26,10 +26,9 @@ it('uses the raised seventh over V in minor', () => {
   expect(scaleOver(9, 'minor', { root: 4, type: '' }).sort((a, b) => a - b)).toEqual([0, 2, 4, 5, 8, 9, 11])
 })
 
-it('writes random melodies of any pitches, which the rules then fit to the chords', () => {
+it('writes random melodies in the key, which the rules then fit to the chords', () => {
   let seed = 1
   const rand = () => (seed = (seed * 48271) % 2147483647) / 2147483647
-  const drawn = new Set<number>()
   let moved = 0, stepping = 0
   for (const mode of ['major', 'minor'] as Mode[])
     for (const p of PROGRESSIONS[mode])
@@ -37,13 +36,13 @@ it('writes random melodies of any pitches, which the rules then fit to the chord
         for (const feel of ['calm', 'medium', 'busy'] as Feel[])
           for (const bars of [4, 8]) {
             const song = { tonic, mode, blocks: toBlocks(buildChords(p, tonic, bars)) }
-            const tune = randomMelody(0, bars, feel, rand).map((n, id) => ({ ...n, id }))
+            const tune = randomMelody(song, 0, bars, feel, rand).map((n, id) => ({ ...n, id }))
             expect(tune.length).toBeGreaterThan(bars)
             tune.forEach((n, i) => {
               expect(n.start + n.len).toBeLessThanOrEqual(tune[i + 1]?.start ?? bars * BAR)
               expect(n.key).toBeGreaterThanOrEqual(57)
               expect(n.key).toBeLessThanOrEqual(81)
-              drawn.add(pc(n.key))
+              expect(scaleOver(tonic, mode, chordAt(song.blocks, n.start))).toContain(pc(n.key))
             })
             for (const n of applyRules(tune, song, DEFAULT_RULES)) {
               const chord = chordAt(song.blocks, n.start)!, steps = n.why === 'passing' || n.why === 'neighbor'
@@ -53,7 +52,6 @@ it('writes random melodies of any pitches, which the rules then fit to the chord
               if (steps) stepping++
             }
           }
-  expect(drawn.size).toBe(12)
   expect(moved).toBeGreaterThan(0)
   expect(stepping).toBeGreaterThan(0)
 })
