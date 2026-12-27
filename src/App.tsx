@@ -7,7 +7,7 @@ import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import * as act from './editor/actions.ts'
-import { COLORS, ROWS } from './editor/colors.ts'
+import { NOTE, ROWS } from './editor/colors.ts'
 import { PianoRoll } from './editor/PianoRoll.tsx'
 import { Pick } from './editor/Pick.tsx'
 import { useKeys } from './editor/useKeys.ts'
@@ -112,18 +112,16 @@ export default function App() {
         <div className="h-[65dvh] min-h-0 lg:h-auto"><PianoRoll /></div>
         <aside className="flex flex-col gap-4 overflow-auto rounded-lg border border-white/10 bg-card p-4" aria-label="Rules">
           <h2 className="font-semibold">Rules</h2>
-          <Toggle label="Snap to chords" note="Notes go to the nearest red row." checked={rules.snap} onChange={(snap) => rule({ snap })} />
+          <Toggle label="Snap to chords" note="Notes go to the nearest red row." checked={rules.snap} onChange={act.setSnap} />
           <Toggle label="Keep passing notes" note="Quick steps between two notes, like C D E." checked={rules.passing} disabled={!rules.snap} onChange={(passing) => rule({ passing })} />
           <Toggle label="Keep neighbor notes" note="Quick steps out and back, like C D C." checked={rules.neighbor} disabled={!rules.snap} onChange={(neighbor) => rule({ neighbor })} />
           <Pick label="Quick means up to" value={String(rules.quickest)} onChange={(v) => rule({ quickest: +v })} options={[[String(PPQ / 4), '1/4 beat'], [String(PPQ / 2), '1/2 beat'], [String((PPQ * 3) / 4), '3/4 beat']]} />
           <ul className="grid gap-1.5 text-xs text-muted-foreground">
-            <li className="flex items-center gap-2"><span className="h-3 w-6 rounded-sm" style={{ background: COLORS.note }} />On the chord</li>
-            <li className="flex items-center gap-2"><span className="h-3 w-6 rounded-sm" style={{ background: COLORS.step }} />Passing or neighbor note</li>
-            <li className="flex items-center gap-2"><span className="h-3 w-6 rounded-sm" style={{ background: COLORS.free }} />Free: outside the rules</li>
             <li className="flex items-center gap-2"><span className="h-3 w-6 rounded-sm bg-[#5f272c]" />Row: the chord's root</li>
             <li className="flex items-center gap-2"><span className="h-3 w-6 rounded-sm bg-[#3e2227]" />Row: other chord notes</li>
             <li className="flex items-center gap-2"><span className="h-3 w-6 rounded-sm border border-white/15" style={{ background: ROWS.key }} />Row: in the key</li>
             <li className="flex items-center gap-2"><span className="h-3 w-6 rounded-sm border border-white/15" style={{ background: ROWS.outside }} />Row: outside the key</li>
+            <li className="flex items-center gap-2"><span className="flex h-3 w-6 items-center justify-end rounded-sm pr-0.5" style={{ background: NOTE }}><span className="size-1.5 rounded-full bg-[#141519]" /></span>Dot: a free note, outside the rules</li>
           </ul>
           <hr />
           <Toggle label="Play the chords" checked={s.chordsOn} onChange={(chordsOn) => set({ chordsOn })} />

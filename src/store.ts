@@ -20,6 +20,8 @@ export interface State {
   lastLen: number
   selected: ReadonlySet<number>
   playing: boolean
+  /** Snap was just switched on: outline where the notes were, until the next edit. */
+  trace: boolean
   message: string
 }
 
@@ -40,7 +42,7 @@ const saved = (): Partial<State> => {
 let state: State = {
   song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', chordsOn: true,
   loopMode: 'all', range: [0, BAR], tool: 'draw', lastLen: PPQ, ...saved(),
-  selected: new Set(), playing: false, message: '',
+  selected: new Set(), playing: false, trace: false, message: '',
 }
 let past: SongState[] = [], future: SongState[] = [], held: SongState | null = null
 let saving = 0
@@ -54,7 +56,7 @@ export function set(change: Partial<State>) {
   listeners.forEach((l) => l())
 }
 function save() {
-  const { selected: _s, playing: _p, message: _m, ...keep } = state
+  const { selected: _s, playing: _p, trace: _t, message: _m, ...keep } = state
   try { localStorage.setItem(KEY, JSON.stringify(keep)) } catch { /* private window: nothing is kept */ }
 }
 window.addEventListener('pagehide', save)
@@ -64,11 +66,11 @@ export const useStore = () => useSyncExternalStore((l) => { listeners.add(l); re
 export function edit(change: Partial<SongState>, more: Partial<State> = {}) {
   past = [...past.slice(-199), state.song]
   future = []
-  set({ message: '', ...more, song: { ...state.song, ...change } })
+  set({ message: '', trace: false, ...more, song: { ...state.song, ...change } })
 }
 /** A mouse gesture is one undo step however far it goes: hold, then live() as often as needed, then release. */
 export const hold = () => { held = state.song }
-export const live = (notes: Note[], more: Partial<State> = {}) => set({ message: '', ...more, song: { ...state.song, notes } })
+export const live = (notes: Note[], more: Partial<State> = {}) => set({ message: '', trace: false, ...more, song: { ...state.song, notes } })
 export function release(keep = true) {
   if (!held) return
   const before = held
@@ -87,14 +89,14 @@ export function undo() {
   if (!song || held) return
   future = [state.song, ...future]
   past = past.slice(0, -1)
-  set({ song, selected: new Set(), message: 'Undone.' })
+  set({ song, selected: new Set(), trace: false, message: 'Undone.' })
 }
 export function redo() {
   const [song, ...rest] = future
   if (!song || held) return
   past = [...past, state.song]
   future = rest
-  set({ song, selected: new Set(), message: 'Redone.' })
+  set({ song, selected: new Set(), trace: false, message: 'Redone.' })
 }
 
 export const endOf = (s: SongState) => s.bars * BAR

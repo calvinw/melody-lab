@@ -58,6 +58,12 @@ export function pitch(dir: 1 | -1, octave: boolean) {
   const first = placed().find((n) => ids.has(n.id))
   if (first) preview(first.key)
 }
+/** Switching the snap on outlines where the notes were, so the moves can be seen. */
+export function setSnap(snap: boolean) {
+  set({ rules: { ...get().rules, snap }, trace: snap, message: '' })
+  const moved = snap ? placed().filter((n) => n.key !== n.drawn).length : 0
+  if (moved) say(`${count(moved)} moved to fit the chords. The outlines show where they were, until your next edit.`)
+}
 /** Frees the notes, or snaps them again when they are all free already. */
 export function toggleFree(ids: ReadonlySet<number> = get().selected) {
   const { song } = get(), mine = song.notes.filter((n) => ids.has(n.id))

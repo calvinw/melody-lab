@@ -1,9 +1,9 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointer } from 'react'
 import { position, preview } from '../player.ts'
-import { applyRules, type Placed } from '../rules/rules.ts'
+import { applyRules } from '../rules/rules.ts'
 import { BAR, inChord, keyLabel, noteName, pc, PPQ, scaleOver, type Chord, type Mode, type Note } from '../rules/theory.ts'
 import { endOf, get, hold, holding, live, loopOf, placed, release, ruleSong, set, useStore, workAt } from '../store.ts'
-import { COLORS, ROWS } from './colors.ts'
+import { NOTE, ROWS } from './colors.ts'
 import { ChordPicker } from './ChordPicker.tsx'
 import { toggleFree } from './actions.ts'
 import { move, nextId, paste, resize } from './ops.ts'
@@ -12,7 +12,6 @@ const ROW = 18, KEYS = 54, LANE = 34, RULER = 26
 const TOP = 91, LOW = 40, HEIGHT = (TOP - LOW + 1) * ROW
 const black = (k: number) => [1, 3, 6, 8, 10].includes(pc(k))
 const yOf = (k: number) => (TOP - k) * ROW
-const fill = (n: Placed) => n.why === 'free' ? COLORS.free : (n.why === 'passing' || n.why === 'neighbor' ? COLORS.step : COLORS.note)
 
 /** Each bar's rows: red for the chord (brighter for its root), grey for the rest of the key, nearly black outside it. */
 const Grid = memo(function Grid({ width, end, step, chords, tonic, mode, lit }: { width: number; end: number; step: number; chords: (Chord | null)[]; tonic: number; mode: Mode; lit: boolean }) {
@@ -285,11 +284,13 @@ export function PianoRoll() {
                 const on = s.selected.has(n.id), w = Math.max(4, x(n.len) - 1.5)
                 return (
                   <g key={n.id} data-note={n.id} data-key={n.key} data-why={n.why}>
-                    <rect x={x(n.start) + 1} y={yOf(n.key) + 1} width={w} height={ROW - 2} rx={3} fill={fill(n)} stroke={on ? '#fff' : '#141519'} strokeWidth={on ? 2 : 1} />
+                    <rect x={x(n.start) + 1} y={yOf(n.key) + 1} width={w} height={ROW - 2} rx={3} fill={NOTE} stroke={on ? '#fff' : '#141519'} strokeWidth={on ? 2 : 1} />
+                    {n.why === 'free' && <circle cx={x(n.start) + w - 5} cy={yOf(n.key) + ROW / 2} r={2.5} fill="#141519" pointerEvents="none" />}
                     {w > 24 && <text x={x(n.start) + 6} y={yOf(n.key) + 13} fontSize={11} fontWeight={600} fill="#141519" pointerEvents="none">{noteName(n.key)}</text>}
                   </g>
                 )
               })}
+              {s.trace && s.rules.snap && notes.filter((n) => n.drawn !== n.key).map((n) => <rect key={`t${n.id}`} data-trace={n.drawn} x={x(n.start) + 1.5} y={yOf(n.drawn) + 1.5} width={Math.max(4, x(n.len) - 3)} height={ROW - 3} rx={3} fill="none" stroke="#fff" strokeOpacity={0.85} strokeDasharray="4 3" pointerEvents="none" />)}
               {box && <rect x={box.x} y={box.y} width={box.w} height={box.h} fill="#7fb0e6" fillOpacity={0.15} stroke="#7fb0e6" />}
             </svg>
             <div ref={head} className="pointer-events-none absolute inset-y-0 left-0 w-0.5 bg-white opacity-0" data-testid="playhead" />
