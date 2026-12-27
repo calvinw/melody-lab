@@ -13,5 +13,7 @@
   { "name": "notes together keep apart", "chords": ["C"], "notes": [[0, 1, 60], [0, 1, 61]], "keys": [60, 64], "why": ["chord", "apart"] },
   { "name": "no chord, no snap", "chords": ["-"], "notes": [[0, 1, 61]], "keys": [61], "why": ["noChord"] },
   { "name": "snap off leaves the drawing alone", "chords": ["C"], "rules": { "snap": false }, "notes": [[0, 1, 61]], "keys": [61], "why": ["drawn"] },
-  { "name": "a gap of a beat breaks the step", "chords": ["C"], "notes": [[0, 1, 60], [2.5, 0.5, 62], [3, 1, 64]], "keys": [60, 60, 64], "why": ["chord", "snapped", "chord"] }
+  { "name": "a gap of a beat breaks the step", "chords": ["C"], "notes": [[0, 1, 60], [2.5, 0.5, 62], [3, 1, 64]], "keys": [60, 60, 64], "why": ["chord", "snapped", "chord"] },
+  { "name": "a free note stays where it was put", "chords": ["C"], "free": [0], "notes": [[0, 1, 61], [1, 1, 61]], "keys": [61, 60], "why": ["free", "snapped"] },
+  { "name": "a quick note may step away from a free one", "chords": ["C"], "free": [0], "notes": [[0, 0.5, 63], [0.5, 0.5, 65], [1, 1, 67]], "keys": [63, 65, 67], "why": ["free", "passing", "chord"] }
 ]

@@ -34,6 +34,8 @@ Times there are in beats and every case is in C major. In the code, times are ti
 2. **Passing and neighbor notes.** A note may stay off the chord, in the key, when it is quick, starts off the beat, and
    moves by step from the note before and to the note after.
 
+A **free** note is outside the rules and stays where it was put.
+
 The drawn pitches are kept, so switching a rule off brings them back.
 
 ## GitHub Pages

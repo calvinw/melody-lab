@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react'
-import { Brush, Download, Eraser, Keyboard, Pencil, Play, Redo2, Shuffle, Square, SquareDashedMousePointer, Trash2, Undo2 } from 'lucide-react'
+import { Brush, Download, Eraser, Keyboard, Magnet, Pencil, Play, Redo2, Shuffle, Square, SquareDashedMousePointer, Trash2, Undo2, Unlink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
@@ -26,8 +26,9 @@ const TOOLS: [Tool, string, string, ReactNode][] = [
 const STEPS: [string, string][] = [[String(PPQ), '1 beat'], [String(PPQ / 2), '1/2 beat'], [String(PPQ / 3), '1/3 beat'], [String(PPQ / 4), '1/4 beat'], [String(PPQ / 8), '1/8 beat']]
 const KEYS: [string, string][] = [
   ['Click an empty spot', 'Draw a note; keep holding to move it'], ['Drag a note', 'Move it'], ['Drag its right edge', 'Make it longer or shorter'],
+  ['Shift click an empty spot', 'Draw a free note, outside the rules'], ['Double-click a note', 'Free it, or snap it again (F for selected notes)'], ['Press Shift during a drag', 'Free the note as you drag'],
   ['Right-click', 'Delete (drag to delete several)'], [`${cmd} drag`, 'Select with a box'], [`${cmd} Shift click`, 'Add or remove one note'],
-  ['Shift drag', 'Drag a copy'], ['Hold Option / Alt', 'Ignore the grid while dragging'], [`${cmd}A  ${cmd}D`, 'Select all, select none'],
+  ['Shift drag a note', 'Drag a copy'], ['Hold Option / Alt', 'Ignore the grid while dragging'], [`${cmd}A  ${cmd}D`, 'Select all, select none'],
   [`${cmd}C  ${cmd}X  ${cmd}V`, 'Copy, cut, paste'], [`${cmd}B`, 'Repeat right after'], ['Delete', 'Delete the selected notes'],
   ['Shift ↑ ↓', 'Next pitch up or down'], [`${cmd} ↑ ↓`, 'Up or down an octave'], ['Shift ← →', 'Move by one grid step'], ['Shift Q', 'Move note starts to the grid'],
   [`${cmd} Enter`, 'Loop around the selected notes'], ['Space', 'Play or stop'], [`${cmd}Z  ${cmd}Shift Z`, 'Undo, redo'], ['P  B  E  D', 'Draw, Paint, Select, Delete tools'],
@@ -59,8 +60,9 @@ export default function App() {
   useKeys()
   const notes = placed(s), rule = (change: Partial<Rules>) => set({ rules: { ...rules, ...change } })
   const one = s.selected.size === 1 ? notes.find((n) => s.selected.has(n.id)) : undefined
-  const moved = notes.filter((n) => n.drawn !== n.key).length, steps = notes.filter((n) => n.why === 'passing' || n.why === 'neighbor').length
+  const steps = notes.filter((n) => n.why === 'passing' || n.why === 'neighbor').length
   const [from, to] = act.randomBars(), some = to - from < song.bars
+  const allFree = s.selected.size > 0 && notes.filter((n) => s.selected.has(n.id)).every((n) => n.free)
   const progressions = PROGRESSIONS[song.mode].filter((p) => p.steps.length <= song.bars).map((p) => [p.id, p.label] as const)
 
   return (
@@ -117,18 +119,19 @@ export default function App() {
           <ul className="grid gap-1.5 text-xs text-muted-foreground">
             <li className="flex items-center gap-2"><span className="h-3 w-6 rounded-sm" style={{ background: COLORS.note }} />On the chord</li>
             <li className="flex items-center gap-2"><span className="h-3 w-6 rounded-sm" style={{ background: COLORS.step }} />Passing or neighbor note</li>
+            <li className="flex items-center gap-2"><span className="h-3 w-6 rounded-sm" style={{ background: COLORS.free }} />Free: outside the rules</li>
             <li className="flex items-center gap-2"><span className="h-3 w-6 rounded-sm bg-[#5f272c]" />Lit row: the chord's root</li>
             <li className="flex items-center gap-2"><span className="h-3 w-6 rounded-sm bg-[#3e2227]" />Lit row: other chord notes</li>
           </ul>
           <hr />
-          <Toggle label="Show where notes moved from" checked={s.outlines} onChange={(outlines) => set({ outlines })} />
           <Toggle label="Play the chords" checked={s.chordsOn} onChange={(chordsOn) => set({ chordsOn })} />
           <hr />
+          <Button variant="secondary" disabled={!s.selected.size || !rules.snap} onClick={() => act.toggleFree()}>{allFree ? <Magnet /> : <Unlink />}{allFree ? 'Snap selected notes again' : 'Free selected notes'}</Button>
           <p className="text-sm" data-testid="why">{one ? explain(one, notes, ruleSong(song).blocks) : `Select one note (${cmd} click) to see why it is where it is.`}</p>
         </aside>
       </main>
       <footer className="flex flex-wrap justify-between gap-x-6 text-sm text-muted-foreground">
-        <p role="status">{s.message || `${notes.length} notes: ${moved} moved by the rules, ${steps} kept as steps.${s.selected.size ? ` ${s.selected.size} selected.` : ''}`}</p>
+        <p role="status">{s.message || `${notes.length} notes, ${steps} of them passing or neighbor notes.${s.selected.size ? ` ${s.selected.size} selected.` : ''}`}</p>
         <p data-testid="loop">{span(s)}</p>
       </footer>
     </div>

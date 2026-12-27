@@ -4,7 +4,7 @@ import { midiFile } from '../midi.ts'
 import { randomMelody } from '../rules/generate.ts'
 import { BAR, buildChords, NAMES, PROGRESSIONS, type Chord, type Mode } from '../rules/theory.ts'
 import { edit, endOf, get, inside, loopOf, placed, ruleSong, set, workAt } from '../store.ts'
-import { around, copy, move, nextId, nudgePitch, paste, quantize, repeatAt, type Clip } from './ops.ts'
+import { around, copy, setFree, move, nextId, nudgePitch, paste, quantize, repeatAt, type Clip } from './ops.ts'
 
 let clipboard: Clip = []
 const say = (message: string) => set({ message })
@@ -57,6 +57,13 @@ export function pitch(dir: 1 | -1, octave: boolean) {
   edit({ notes: [...(octave ? move(near, shown(), ids, 0, 12 * dir, endOf(song)) : nudgePitch(near, ids, dir, ruleSong(song), rules)), ...far] })
   const first = placed().find((n) => ids.has(n.id))
   if (first) preview(first.key)
+}
+/** Frees the notes, or snaps them again when they are all free already. */
+export function toggleFree(ids: ReadonlySet<number> = get().selected) {
+  const { song } = get(), mine = song.notes.filter((n) => ids.has(n.id))
+  if (!mine.length) return say('Select some notes first.')
+  const free = !mine.every((n) => n.free)
+  edit({ notes: setFree(song.notes, shown(), ids, free) }, { message: free ? `${count(mine.length)} free: drag anywhere.` : `${count(mine.length)} following the rules again.` })
 }
 export function quantizeStarts() {
   const { song, step } = get()

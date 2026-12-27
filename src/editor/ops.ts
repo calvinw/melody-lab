@@ -38,9 +38,13 @@ export const quantize = (notes: Note[], ids: Ids, step: number, end: number): No
     return { ...n, start, len: Math.min(n.len, end - start) }
   })
 
-export type Clip = { start: number; len: number; key: number }[]
+export type Clip = Omit<Note, 'id'>[]
+/** Frees notes from the rules where they sound now, or hands them back. */
+export const setFree = (notes: Note[], shown: Map<number, number>, ids: Ids, free: boolean): Note[] =>
+  notes.map((n) => ids.has(n.id) ? { ...n, key: shown.get(n.id) ?? n.key, free } : n)
+
 export const copy = (shown: Placed[], ids: Ids): Clip =>
-  shown.filter((n) => !ids.size || ids.has(n.id)).map(({ start, len, key }) => ({ start, len, key }))
+  shown.filter((n) => !ids.size || ids.has(n.id)).map(({ start, len, key, free }) => ({ start, len, key, free }))
 
 /** Adds copies so that the first starts at `at`; what falls past the end is left out. */
 export function paste(notes: Note[], clip: Clip, at: number, end: number): { notes: Note[]; ids: Set<number> } {

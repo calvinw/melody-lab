@@ -9,6 +9,7 @@
 //    note after, with less than a beat's gap on either side:
 //      passing:  carries on in the same direction (C D E)
 //      neighbor: goes back to where it came from (C D C)
+//    A free note is never moved, but the notes around it may step to and from it.
 //    A run settles together: when a note loses its place, the notes that leaned on it are looked at again.
 import { chordAt, chordTones, nearest, PPQ, scaleOver, inChord, type ChordBlock, type Mode, type Note } from './theory.ts'
 
@@ -21,7 +22,7 @@ export interface Rules {
 }
 export const DEFAULT_RULES: Rules = { snap: true, passing: true, neighbor: true, quickest: PPQ / 2 }
 
-export type Why = 'drawn' | 'noChord' | 'chord' | 'snapped' | 'apart' | 'passing' | 'neighbor'
+export type Why = 'drawn' | 'free' | 'noChord' | 'chord' | 'snapped' | 'apart' | 'passing' | 'neighbor'
 export interface Placed extends Note { drawn: number; why: Why }
 export interface Song { tonic: number; mode: Mode; blocks: ChordBlock[] }
 
@@ -34,6 +35,7 @@ export function applyRules(notes: Note[], song: Song, rules: Rules): Placed[] {
   // rule 1
   const taken = new Set<string>()
   for (const n of out) {
+    if (n.free) { n.why = 'free'; continue }
     const chord = chordAt(song.blocks, n.start)
     if (!chord) { n.why = 'noChord'; continue }
     const tones = chordTones(chord)
@@ -56,7 +58,7 @@ export function applyRules(notes: Note[], song: Song, rules: Rules): Placed[] {
   out.forEach((n, i) => {
     const chord = chordAt(song.blocks, n.start)
     const alone = out[i - 1]?.start !== n.start && out[i + 1]?.start !== n.start
-    if (!chord || !alone || n.len > rules.quickest || n.start % PPQ === 0) return
+    if (n.free || !chord || !alone || n.len > rules.quickest || n.start % PPQ === 0) return
     const key = nearest(n.drawn, scaleOver(song.tonic, song.mode, chord))
     if (inChord(chord, key)) return
     n.key = key

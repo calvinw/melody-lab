@@ -13,7 +13,6 @@ export interface State {
   bpm: number
   step: number
   feel: Feel
-  outlines: boolean
   chordsOn: boolean
   loopMode: LoopMode
   range: [number, number]
@@ -39,7 +38,7 @@ const saved = (): Partial<State> => {
   } catch { return {} }
 }
 let state: State = {
-  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', outlines: false, chordsOn: true,
+  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', chordsOn: true,
   loopMode: 'all', range: [0, BAR], tool: 'draw', lastLen: PPQ, ...saved(),
   selected: new Set(), playing: false, message: '',
 }
