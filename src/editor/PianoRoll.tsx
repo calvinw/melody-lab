@@ -1,9 +1,9 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointer } from 'react'
 import { position, preview } from '../player.ts'
 import { applyRules, type Placed } from '../rules/rules.ts'
-import { BAR, inChord, keyLabel, noteName, pc, PPQ, type ChordBlock, type Note } from '../rules/theory.ts'
+import { BAR, inChord, keyLabel, noteName, pc, PPQ, scaleOver, type Chord, type Mode, type Note } from '../rules/theory.ts'
 import { endOf, get, hold, holding, live, loopOf, placed, release, ruleSong, set, useStore, workAt } from '../store.ts'
-import { COLORS } from './colors.ts'
+import { COLORS, ROWS } from './colors.ts'
 import { ChordPicker } from './ChordPicker.tsx'
 import { toggleFree } from './actions.ts'
 import { move, nextId, paste, resize } from './ops.ts'
@@ -14,15 +14,16 @@ const black = (k: number) => [1, 3, 6, 8, 10].includes(pc(k))
 const yOf = (k: number) => (TOP - k) * ROW
 const fill = (n: Placed) => n.why === 'free' ? COLORS.free : (n.why === 'passing' || n.why === 'neighbor' ? COLORS.step : COLORS.note)
 
-const Grid = memo(function Grid({ width, end, step, blocks, lit }: { width: number; end: number; step: number; blocks: ChordBlock[]; lit: boolean }) {
+/** Each bar's rows: red for the chord (brighter for its root), grey for the rest of the key, nearly black outside it. */
+const Grid = memo(function Grid({ width, end, step, chords, tonic, mode, lit }: { width: number; end: number; step: number; chords: (Chord | null)[]; tonic: number; mode: Mode; lit: boolean }) {
   const x = (t: number) => (t / end) * width
-  const rows = [], lines = []
+  const rows = [], lines = [], scales = chords.map((c) => scaleOver(tonic, mode, c))
   for (let k = TOP; k >= LOW; k--) {
-    rows.push(<rect key={k} x={0} y={yOf(k)} width={width} height={ROW} fill={black(k) ? '#141519' : '#1c1e23'} />)
-    if (lit)
-      for (const b of blocks)
-        if (b.start < end && inChord(b.chord, k))
-          rows.push(<rect key={`${k}-${b.start}`} x={x(b.start) + 1} y={yOf(k) + 1} width={x(b.len) - 2} height={ROW - 2} fill="#e5383b" fillOpacity={pc(k) === b.chord.root ? 0.34 : 0.17} />)
+    chords.forEach((c, i) => {
+      const keyed = scales[i].includes(pc(k)), left = x(i * BAR), w = x(BAR)
+      rows.push(<rect key={`${k}-${i}`} data-row={`${k}-${i}`} x={left} y={yOf(k)} width={w} height={ROW} fill={keyed ? ROWS.key : ROWS.outside} />)
+      if (lit && c && inChord(c, k)) rows.push(<rect key={`${k}-${i}c`} x={left + 1} y={yOf(k) + 1} width={w - 2} height={ROW - 2} fill="#e5383b" fillOpacity={pc(k) === c.root ? 0.34 : 0.17} />)
+    })
     rows.push(<line key={`l${k}`} x1={0} x2={width} y1={yOf(k) + ROW} y2={yOf(k) + ROW} stroke={pc(k) === 0 ? '#4a4e59' : '#2a2c33'} strokeWidth={1} />)
   }
   for (let t = 0; t <= end; t += step)
@@ -44,7 +45,7 @@ export function PianoRoll() {
   const [room, setRoom] = useState(900)
   const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
   const pressed = useRef<(number | null)[]>([]) // the notes under the last two presses, for the double click
-  const { song } = s, end = endOf(song), blocks = ruleSong(song).blocks, notes = placed(s), loop = loopOf(s)
+  const { song } = s, end = endOf(song), notes = placed(s), loop = loopOf(s)
   const width = Math.max(song.bars * 130, room - KEYS)
   const x = (t: number) => (t / end) * width
 
@@ -278,7 +279,7 @@ export function PianoRoll() {
           <div className="relative" style={{ width, height: HEIGHT }}>
             <svg ref={grid} width={width} height={HEIGHT} className="block touch-none" role="img" aria-label={`Piano roll with ${notes.length} notes`} data-testid="grid"
               onPointerDown={down} onPointerMove={drag} onPointerUp={up} onPointerCancel={up} onDoubleClick={twice} onContextMenu={(e) => e.preventDefault()}>
-              <Grid width={width} end={end} step={s.step} blocks={blocks} lit={s.rules.snap} />
+              <Grid width={width} end={end} step={s.step} chords={song.chords} tonic={song.tonic} mode={song.mode} lit={s.rules.snap} />
               {part && <><rect x={0} y={0} width={x(part[0])} height={HEIGHT} fill="#000" fillOpacity={0.35} /><rect x={x(part[1])} y={0} width={width - x(part[1])} height={HEIGHT} fill="#000" fillOpacity={0.35} /></>}
               {notes.map((n) => {
                 const on = s.selected.has(n.id), w = Math.max(4, x(n.len) - 1.5)
