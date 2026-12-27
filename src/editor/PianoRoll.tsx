@@ -1,0 +1,287 @@
+import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointer } from 'react'
+import { position, preview } from '../player.ts'
+import { applyRules, type Placed } from '../rules/rules.ts'
+import { BAR, inChord, keyLabel, noteName, pc, PPQ, type ChordBlock, type Note } from '../rules/theory.ts'
+import { endOf, get, hold, holding, inside, live, loopOf, placed, release, ruleSong, set, useStore, workAt } from '../store.ts'
+import { COLORS } from './colors.ts'
+import { ChordPicker } from './ChordPicker.tsx'
+import { move, nextId, paste, resize } from './ops.ts'
+
+const ROW = 18, KEYS = 54, LANE = 34, RULER = 26
+const TOP = 91, LOW = 40, HEIGHT = (TOP - LOW + 1) * ROW
+const black = (k: number) => [1, 3, 6, 8, 10].includes(pc(k))
+const yOf = (k: number) => (TOP - k) * ROW
+const fill = (n: Placed) => (n.why === 'passing' || n.why === 'neighbor' ? COLORS.step : COLORS.note)
+
+const Grid = memo(function Grid({ width, end, step, blocks, lit }: { width: number; end: number; step: number; blocks: ChordBlock[]; lit: boolean }) {
+  const x = (t: number) => (t / end) * width
+  const rows = [], lines = []
+  for (let k = TOP; k >= LOW; k--) {
+    rows.push(<rect key={k} x={0} y={yOf(k)} width={width} height={ROW} fill={black(k) ? '#141519' : '#1c1e23'} />)
+    if (lit)
+      for (const b of blocks)
+        if (b.start < end && inChord(b.chord, k))
+          rows.push(<rect key={`${k}-${b.start}`} x={x(b.start) + 1} y={yOf(k) + 1} width={x(b.len) - 2} height={ROW - 2} fill="#e5383b" fillOpacity={pc(k) === b.chord.root ? 0.34 : 0.17} />)
+    rows.push(<line key={`l${k}`} x1={0} x2={width} y1={yOf(k) + ROW} y2={yOf(k) + ROW} stroke={pc(k) === 0 ? '#4a4e59' : '#2a2c33'} strokeWidth={1} />)
+  }
+  for (let t = 0; t <= end; t += step)
+    lines.push(<line key={t} x1={x(t)} x2={x(t)} y1={0} y2={HEIGHT} stroke={t % BAR === 0 ? '#747a88' : t % PPQ === 0 ? '#3d4049' : '#292b32'} />)
+  return <g>{rows}{lines}</g>
+})
+
+type Gesture =
+  | { kind: 'move'; notes: Note[]; ids: Set<number>; shown: Map<number, number>; tick: number; row: number; heard: number | null }
+  | { kind: 'resize'; notes: Note[]; ids: Set<number>; grabbed: Note }
+  | { kind: 'paint'; painted: Set<number> }
+  | { kind: 'erase' }
+  | { kind: 'box'; x: number; y: number; base: Set<number>; hit: number | null; add: boolean; moved: boolean }
+
+export function PianoRoll() {
+  const s = useStore()
+  const scroller = useRef<HTMLDivElement>(null), grid = useRef<SVGSVGElement>(null), head = useRef<HTMLDivElement>(null)
+  const gesture = useRef<Gesture | null>(null)
+  const [room, setRoom] = useState(900)
+  const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
+  const [hover, setHover] = useState<{ start: number; row: number } | null>(null)
+  const { song } = s, end = endOf(song), blocks = ruleSong(song).blocks, notes = placed(s), loop = loopOf(s)
+  const width = Math.max(song.bars * 130, room - KEYS)
+  const x = (t: number) => (t / end) * width
+
+  useLayoutEffect(() => {
+    const el = scroller.current!
+    const watch = new ResizeObserver(() => setRoom(el.clientWidth))
+    watch.observe(el)
+    // open on the middle of the melody
+    const keys = placed().map((n) => n.key), mid = keys.length ? (Math.min(...keys) + Math.max(...keys)) / 2 : 69
+    el.scrollTop = yOf(mid) + LANE + RULER - el.clientHeight / 2 + ROW
+    return () => watch.disconnect()
+  }, [])
+  useEffect(() => {
+    if (!s.playing) return
+    let frame = 0
+    const draw = () => {
+      const p = position()
+      if (head.current) {
+        head.current.style.opacity = p === null ? '0' : '1'
+        if (p !== null) head.current.style.transform = `translateX(${(p / end) * width}px)`
+      }
+      frame = requestAnimationFrame(draw)
+    }
+    draw()
+    const line = head.current
+    return () => { cancelAnimationFrame(frame); if (line) line.style.opacity = '0' }
+  }, [s.playing, end, width])
+  useEffect(() => {
+    const cancel = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !gesture.current) return
+      gesture.current = null
+      setBox(null)
+      release(false)
+    }
+    window.addEventListener('keydown', cancel)
+    return () => window.removeEventListener('keydown', cancel)
+  }, [])
+
+  const spot = (e: { clientX: number; clientY: number }) => {
+    const r = grid.current!.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top
+    return { px, py, tick: Math.max(0, Math.min(end - 1, (px / width) * end)), row: Math.max(LOW, Math.min(TOP, TOP - Math.floor(py / ROW))) }
+  }
+  const noteAt = (px: number, py: number) => {
+    const n = [...placed()].reverse().find((o) => px >= x(o.start) && px < x(o.start + o.len) && py >= yOf(o.key) && py < yOf(o.key) + ROW)
+    return n ? { n, edge: x(n.start + n.len) - px < Math.min(9, x(n.len) / 3) } : null
+  }
+  const floor = (t: number) => Math.floor(t / get().step) * get().step
+  const erase = (id: number) => live(get().song.notes.filter((n) => n.id !== id), { selected: new Set([...get().selected].filter((i) => i !== id)) })
+  const paintAt = (g: { painted: Set<number> }, tick: number, row: number) => {
+    const { lastLen, song: now } = get(), start = Math.floor(tick / lastLen) * lastLen
+    if (g.painted.has(start) || placed().some((n) => n.start < start + lastLen && n.start + n.len > start)) return
+    g.painted.add(start)
+    const id = nextId(now.notes)
+    live([...now.notes, { id, start, len: Math.min(lastLen, end - start), key: row }], workAt(start))
+    const n = placed().find((o) => o.id === id)
+    if (n) preview(n.key)
+  }
+
+  function down(e: RPointer<SVGSVGElement>) {
+    if (gesture.current || holding()) return
+    const at = spot(e), hit = noteAt(at.px, at.py), st = get(), cmd = e.metaKey || e.ctrlKey
+    e.currentTarget.setPointerCapture(e.pointerId)
+    setHover(null)
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    if (e.button === 2 || (e.button === 0 && !cmd && st.tool === 'erase')) {
+      hold()
+      gesture.current = { kind: 'erase' }
+      if (hit) erase(hit.n.id)
+      return
+    }
+    if (e.button !== 0) return
+    if (cmd || (st.tool === 'select' && !hit)) {
+      gesture.current = { kind: 'box', x: at.px, y: at.py, base: e.shiftKey ? new Set(st.selected) : new Set(), hit: hit?.n.id ?? null, add: e.shiftKey, moved: false }
+      return
+    }
+    hold()
+    const shown = () => new Map(placed().map((n) => [n.id, n.key]))
+    if (hit) {
+      const ids = st.selected.has(hit.n.id) ? new Set(st.selected) : new Set([hit.n.id])
+      const pick = { selected: st.selected.has(hit.n.id) ? st.selected : new Set<number>(), lastLen: hit.n.len }
+      if (hit.edge && !e.shiftKey) {
+        set(pick)
+        gesture.current = { kind: 'resize', notes: st.song.notes, ids, grabbed: hit.n }
+        return
+      }
+      if (e.shiftKey) {
+        // drag a copy: the copies are what the mouse holds
+        const from = placed().filter((n) => ids.has(n.id))
+        const out = paste(st.song.notes, from, Math.min(...from.map((n) => n.start)), end)
+        live(out.notes, { ...pick, selected: out.ids })
+        gesture.current = { kind: 'move', notes: out.notes, ids: out.ids, shown: shown(), tick: at.tick, row: at.row, heard: hit.n.key }
+        return
+      }
+      set({ ...pick, message: '' })
+      preview(hit.n.key)
+      gesture.current = { kind: 'move', notes: st.song.notes, ids, shown: shown(), tick: at.tick, row: at.row, heard: hit.n.key }
+      return
+    }
+    if (st.tool === 'paint') {
+      const g = { kind: 'paint' as const, painted: new Set<number>() }
+      gesture.current = g
+      set({ selected: new Set() })
+      return paintAt(g, at.tick, at.row)
+    }
+    const start = e.altKey ? Math.round(at.tick) : floor(at.tick), id = nextId(st.song.notes)
+    const next = [...st.song.notes, { id, start, len: Math.min(st.lastLen, end - start), key: at.row }]
+    live(next, { selected: new Set(), ...workAt(start) })
+    const key = placed().find((n) => n.id === id)!.key
+    preview(key)
+    gesture.current = { kind: 'move', notes: next, ids: new Set([id]), shown: new Map([[id, at.row]]), tick: start, row: at.row, heard: key }
+  }
+
+  function drag(e: RPointer<SVGSVGElement>) {
+    const g = gesture.current, at = spot(e), st = get()
+    if (!g) {
+      const hit = noteAt(at.px, at.py), cmd = e.metaKey || e.ctrlKey
+      e.currentTarget.style.cursor = cmd ? 'crosshair' : hit ? (st.tool === 'erase' ? 'not-allowed' : hit.edge ? 'ew-resize' : 'grab') : st.tool === 'select' ? 'crosshair' : 'default'
+      const start = st.tool === 'paint' ? Math.floor(at.tick / st.lastLen) * st.lastLen : floor(at.tick)
+      const show = !hit && !cmd && e.pointerType === 'mouse' && (st.tool === 'draw' || st.tool === 'paint')
+      return setHover((h) => (show ? (h?.start === start && h.row === at.row ? h : { start, row: at.row }) : null))
+    }
+    if (g.kind === 'erase') {
+      const hit = noteAt(at.px, at.py)
+      if (hit) erase(hit.n.id)
+    } else if (g.kind === 'paint') paintAt(g, at.tick, at.row)
+    else if (g.kind === 'resize') {
+      const to = (at.px / width) * end, step = e.altKey ? 1 : st.step
+      const by = Math.round(to / step) * step - (g.grabbed.start + g.grabbed.len)
+      const next = resize(g.notes, g.ids, by, e.altKey ? PPQ / 16 : st.step, end)
+      live(next, { lastLen: next.find((n) => n.id === g.grabbed.id)!.len, ...workAt(g.grabbed.start) })
+    } else if (g.kind === 'move') {
+      const raw = (at.px / width) * end - g.tick, step = e.altKey ? 1 : st.step
+      const ticks = g.heard !== null && Math.abs(raw) < st.step / 2 ? 0 : Math.round(raw / step) * step
+      const next = move(g.notes, g.shown, g.ids, ticks, at.row - g.row, end)
+      live(next, workAt(next.find((n) => g.ids.has(n.id))!.start))
+      const now = placed().find((n) => g.ids.has(n.id))
+      if (now && now.key !== g.heard) { g.heard = now.key; preview(now.key) }
+    } else {
+      if (!g.moved && Math.hypot(at.px - g.x, at.py - g.y) < 4) return
+      g.moved = true
+      const b = { x: Math.min(g.x, at.px), y: Math.min(g.y, at.py), w: Math.abs(at.px - g.x), h: Math.abs(at.py - g.y) }
+      setBox(b)
+      const inBox = placed().filter((n) => x(n.start) < b.x + b.w && x(n.start + n.len) > b.x && yOf(n.key) < b.y + b.h && yOf(n.key) + ROW > b.y).map((n) => n.id)
+      set({ selected: new Set([...g.base, ...inBox]) })
+    }
+  }
+  function up(e: RPointer<SVGSVGElement>) {
+    const g = gesture.current
+    gesture.current = null
+    if (!g) return
+    if (g.kind === 'box') {
+      setBox(null)
+      if (!g.moved) {
+        const next = new Set(g.base)
+        if (g.hit !== null) { if (g.add && next.has(g.hit)) next.delete(g.hit); else next.add(g.hit) }
+        set({ selected: next })
+      }
+      return
+    }
+    release(e.type !== 'pointercancel')
+  }
+
+  // the bar numbers: click a bar to loop it (again for the whole song), drag to loop some beats
+  const sweep = useRef<{ from: number; moved: boolean; was: string } | null>(null)
+  const beat = (e: RPointer<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    return Math.max(0, Math.min(end / PPQ - 0.01, ((e.clientX - r.left) / width) * (end / PPQ)))
+  }
+  const ruler = {
+    onPointerDown(e: RPointer<HTMLDivElement>) {
+      if (e.button !== 0) return
+      e.currentTarget.setPointerCapture(e.pointerId)
+      const b = beat(e), bar = Math.floor(b / 4) * BAR
+      sweep.current = { from: b, moved: false, was: get().loopMode === 'range' ? get().range.join() : '' }
+      set({ loopMode: 'range', range: [bar, bar + BAR], message: '' })
+    },
+    onPointerMove(e: RPointer<HTMLDivElement>) {
+      const w = sweep.current
+      if (!w) return
+      const b = beat(e)
+      if (!w.moved && Math.abs(b - w.from) < 0.35) return
+      w.moved = true
+      const a = Math.floor(Math.min(w.from, b)), z = Math.ceil(Math.max(w.from, b))
+      set({ range: [a * PPQ, Math.max(a + 1, z) * PPQ] })
+    },
+    onPointerUp() {
+      const w = sweep.current
+      sweep.current = null
+      if (w && !w.moved && w.was === get().range.join()) set({ loopMode: 'all' })
+    },
+  }
+
+  const ghost = hover ? applyRules([...inside(song), { id: -1, start: hover.start, len: Math.min(s.lastLen, end - hover.start), key: hover.row }], ruleSong(song), s.rules).find((n) => n.id === -1) : null
+  const part = loop && (loop[0] > 0 || loop[1] < end) ? loop : null
+
+  return (
+    <div ref={scroller} className="relative h-full overflow-auto rounded-lg border border-white/10 bg-[#141519] select-none" data-testid="scroller">
+      <div className="relative" style={{ width: KEYS + width }}>
+        <div className="sticky top-0 z-20 flex bg-[#141519]">
+          <div className="sticky left-0 z-10 flex items-start bg-[#1e2025] px-1.5 pt-2.5 text-[11px] text-muted-foreground" style={{ width: KEYS, height: LANE + RULER }}>Chords</div>
+          <div style={{ width }}>
+            <div className="relative" style={{ height: LANE }}>
+              {song.chords.map((c, i) => <ChordPicker key={i} bar={i} chord={c} left={x(i * BAR)} width={x(BAR)} />)}
+            </div>
+            <div {...ruler} className="relative cursor-pointer touch-none border-b border-[#4a4e59] bg-[#101114]" style={{ height: RULER }} data-testid="ruler" title="Click a bar to loop it, or drag across some beats">
+              {part && <div className="absolute inset-y-0 border-x-3 border-foreground bg-foreground/20" style={{ left: x(part[0]), width: x(part[1] - part[0]) }} />}
+              {song.chords.map((_, i) => <span key={i} className="pointer-events-none absolute top-1 pl-1.5 text-xs text-[#c3c7d0]" style={{ left: x(i * BAR) }}>Bar {i + 1}</span>)}
+            </div>
+          </div>
+        </div>
+        <div className="flex">
+          <div className="sticky left-0 z-10 shrink-0" style={{ width: KEYS, height: HEIGHT }}>
+            {Array.from({ length: TOP - LOW + 1 }, (_, i) => TOP - i).map((k) => (
+              <div key={k} onPointerDown={() => preview(k)} className={`flex items-center justify-end border-b border-[#9a9ea8]/40 pr-1.5 text-[11px] ${black(k) ? 'bg-[#141519] text-[#8b909c]' : 'bg-[#d9dce2] text-[#2a2c33]'} ${pc(k) === 0 ? 'font-bold' : ''}`} style={{ height: ROW }}>{keyLabel(k)}</div>
+            ))}
+          </div>
+          <div className="relative" style={{ width, height: HEIGHT }}>
+            <svg ref={grid} width={width} height={HEIGHT} className="block touch-none" role="img" aria-label={`Piano roll with ${notes.length} notes`} data-testid="grid"
+              onPointerDown={down} onPointerMove={drag} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => setHover(null)} onContextMenu={(e) => e.preventDefault()}>
+              <Grid width={width} end={end} step={s.step} blocks={blocks} lit={s.rules.snap} />
+              {part && <><rect x={0} y={0} width={x(part[0])} height={HEIGHT} fill="#000" fillOpacity={0.35} /><rect x={x(part[1])} y={0} width={width - x(part[1])} height={HEIGHT} fill="#000" fillOpacity={0.35} /></>}
+              {ghost && <rect x={x(ghost.start) + 1} y={yOf(ghost.key) + 1} width={Math.max(3, x(ghost.len) - 2)} height={ROW - 2} rx={3} fill={fill(ghost)} fillOpacity={0.35} />}
+              {notes.map((n) => {
+                const on = s.selected.has(n.id), w = Math.max(4, x(n.len) - 1.5)
+                return (
+                  <g key={n.id} data-note={n.id} data-key={n.key} data-why={n.why}>
+                    <rect x={x(n.start) + 1} y={yOf(n.key) + 1} width={w} height={ROW - 2} rx={3} fill={fill(n)} stroke={on ? '#fff' : '#141519'} strokeWidth={on ? 2 : 1} />
+                    {w > 24 && <text x={x(n.start) + 6} y={yOf(n.key) + 13} fontSize={11} fontWeight={600} fill="#141519" pointerEvents="none">{noteName(n.key)}</text>}
+                  </g>
+                )
+              })}
+              {s.outlines && notes.filter((n) => n.drawn !== n.key).map((n) => <rect key={n.id} data-outline x={x(n.start) + 1.5} y={yOf(n.drawn) + 1.5} width={Math.max(4, x(n.len) - 3)} height={ROW - 3} rx={3} fill="none" stroke="#fff" strokeOpacity={0.8} strokeDasharray="4 3" pointerEvents="none" />)}
+              {box && <rect x={box.x} y={box.y} width={box.w} height={box.h} fill="#7fb0e6" fillOpacity={0.15} stroke="#7fb0e6" />}
+            </svg>
+            <div ref={head} className="pointer-events-none absolute inset-y-0 left-0 w-0.5 bg-white opacity-0" data-testid="playhead" />
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

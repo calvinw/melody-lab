@@ -1,0 +1,122 @@
+// The app's state. `song` can be undone; everything else is a setting. Both are kept in this browser.
+import { useSyncExternalStore } from 'react'
+import { applyRules, DEFAULT_RULES, type Placed, type Rules, type Song } from './rules/rules.ts'
+import type { Feel } from './rules/generate.ts'
+import { BAR, buildChords, PPQ, PROGRESSIONS, toBlocks, type Chord, type Mode, type Note } from './rules/theory.ts'
+
+export interface SongState { tonic: number; mode: Mode; progression: string; bars: 4 | 8; chords: (Chord | null)[]; notes: Note[] }
+export type Tool = 'draw' | 'paint' | 'erase' | 'select'
+export type LoopMode = 'all' | 'follow' | 'range' | 'off'
+export interface State {
+  song: SongState
+  rules: Rules
+  bpm: number
+  step: number
+  feel: Feel
+  outlines: boolean
+  chordsOn: boolean
+  loopMode: LoopMode
+  range: [number, number]
+  tool: Tool
+  lastLen: number
+  selected: ReadonlySet<number>
+  playing: boolean
+  message: string
+}
+
+const firstSong: SongState = {
+  tonic: 9, mode: 'minor', progression: 'm1', bars: 4,
+  chords: buildChords(PROGRESSIONS.minor[0], 9, 4),
+  notes: ([[0, 1, 64], [1, 0.5, 69], [1.5, 0.5, 71], [2, 2, 72], [4, 1, 72], [5, 0.5, 69], [5.5, 0.5, 67], [6, 2, 65],
+    [8, 1, 64], [9, 0.5, 67], [9.5, 0.5, 69], [10, 2, 67], [12, 1, 71], [13, 0.5, 67], [13.5, 0.5, 69], [14, 2, 71]] as const)
+    .map(([s, l, key], id) => ({ id, start: s * PPQ, len: l * PPQ, key })),
+}
+const KEY = 'melody-lab-1'
+const saved = (): Partial<State> => {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) ?? '{}')
+    return Array.isArray(s.song?.notes) && Array.isArray(s.song?.chords) ? s : {}
+  } catch { return {} }
+}
+let state: State = {
+  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', outlines: false, chordsOn: true,
+  loopMode: 'all', range: [0, BAR], tool: 'draw', lastLen: PPQ, ...saved(),
+  selected: new Set(), playing: false, message: '',
+}
+let past: SongState[] = [], future: SongState[] = [], held: SongState | null = null
+let saving = 0
+const listeners = new Set<() => void>()
+
+export const get = () => state
+export function set(change: Partial<State>) {
+  state = { ...state, ...change }
+  clearTimeout(saving)
+  saving = window.setTimeout(save, 200)
+  listeners.forEach((l) => l())
+}
+function save() {
+  const { selected: _s, playing: _p, message: _m, ...keep } = state
+  try { localStorage.setItem(KEY, JSON.stringify(keep)) } catch { /* private window: nothing is kept */ }
+}
+window.addEventListener('pagehide', save)
+export const useStore = () => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l) }, get)
+
+/** One undoable change to the song. */
+export function edit(change: Partial<SongState>, more: Partial<State> = {}) {
+  past = [...past.slice(-199), state.song]
+  future = []
+  set({ message: '', ...more, song: { ...state.song, ...change } })
+}
+/** A mouse gesture is one undo step however far it goes: hold, then live() as often as needed, then release. */
+export const hold = () => { held = state.song }
+export const live = (notes: Note[], more: Partial<State> = {}) => set({ message: '', ...more, song: { ...state.song, notes } })
+export function release(keep = true) {
+  if (!held) return
+  const before = held
+  held = null
+  if (!keep) return set({ song: before })
+  if (JSON.stringify(before.notes) === JSON.stringify(state.song.notes)) return
+  past = [...past.slice(-199), before]
+  future = []
+  set({})
+}
+export const holding = () => held !== null
+export const canUndo = () => past.length > 0
+export const canRedo = () => future.length > 0
+export function undo() {
+  const song = past.at(-1)
+  if (!song || held) return
+  future = [state.song, ...future]
+  past = past.slice(0, -1)
+  set({ song, selected: new Set(), message: 'Undone.' })
+}
+export function redo() {
+  const [song, ...rest] = future
+  if (!song || held) return
+  past = [...past, state.song]
+  future = rest
+  set({ song, selected: new Set(), message: 'Redone.' })
+}
+
+export const endOf = (s: SongState) => s.bars * BAR
+export const ruleSong = (s: SongState): Song => ({ tonic: s.tonic, mode: s.mode, blocks: toBlocks(s.chords) })
+/** Notes past the last bar wait out of sight, in case the song goes back to eight bars. */
+export const inside = (s: SongState) => s.notes.filter((n) => n.start < endOf(s))
+let memo: { song: SongState; rules: Rules; out: Placed[] } | null = null
+export function placed(s: State = state): Placed[] {
+  if (memo?.song !== s.song || memo.rules !== s.rules)
+    memo = { song: s.song, rules: s.rules, out: applyRules(inside(s.song), ruleSong(s.song), s.rules) }
+  return memo.out
+}
+export function loopOf(s: State = state): [number, number] | null {
+  const end = endOf(s.song)
+  if (s.loopMode === 'off') return null
+  if (s.loopMode === 'all' || s.range[0] >= end) return [0, end]
+  return [s.range[0], Math.min(s.range[1], end)]
+}
+/** With "Bar I'm editing", the loop goes where the work is. */
+export function workAt(tick: number): Partial<State> {
+  if (state.loopMode !== 'follow') return {}
+  const bar = Math.floor(tick / BAR) * BAR
+  return { range: [bar, bar + BAR] }
+}

@@ -1,0 +1,42 @@
+# Melody Lab
+
+Draw short melodies over four or eight bars of chords, and hear what simple melody rules do to them. There is no AI in it:
+every note's pitch comes from rules you can read, switch on and off, and test. It is a place to try melody tools before
+building them into [LYNX SHARE](https://github.com/calvinw/LYNX-SHARE).
+
+## Run it
+
+```
+npm install
+npm run dev      # open the address it prints
+npm test         # the rules, the editing operations and the MIDI file
+npm run build    # the finished site, in dist/
+```
+
+## Where things are
+
+| Path | What it holds |
+|---|---|
+| `src/rules/rules.ts` | The melody rules. Drawn notes in, placed notes out, each with its reason. |
+| `src/rules/cases.json` | Worked examples: notes in, expected pitches and reasons out. |
+| `src/rules/generate.ts` | The random melody generator. |
+| `src/rules/theory.ts` | Keys, scales, chords, progressions. |
+| `src/editor/` | The piano roll, keys and mouse, and the editing operations. |
+| `src/player.ts`, `src/midi.ts` | Sound and MIDI export. |
+
+Nothing in `src/rules/` touches the screen or the sound, so it can be rewritten in C++ and checked against `cases.json`.
+Times there are in beats and every case is in C major. In the code, times are ticks, 960 to a beat, as in LYNX.
+
+## The rules
+
+1. **Snap to chords.** A note goes to the nearest note of the chord where it starts; a tie goes down. Notes that start
+   together keep apart. This is the rule in LYNX SHARE's `ChordSnap.h`.
+2. **Passing and neighbor notes.** A note may stay off the chord, in the key, when it is quick, starts off the beat, and
+   moves by step from the note before and to the note after.
+
+The drawn pitches are kept, so switching a rule off brings them back.
+
+## GitHub Pages
+
+`.github/workflows/deploy.yml` tests, builds and deploys on every push to `main`. In the repository's settings, set
+Pages → Source to **GitHub Actions** once.

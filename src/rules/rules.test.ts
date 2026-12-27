@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest'
+import cases from './cases.json'
+import { randomMelody, type Feel } from './generate.ts'
+import { applyRules, DEFAULT_RULES } from './rules.ts'
+import { BAR, buildChords, inChord, chordAt, NAMES, pc, PPQ, PROGRESSIONS, scaleOver, toBlocks, type Chord, type ChordType, type Mode } from './theory.ts'
+
+const parse = (s: string): Chord | null => {
+  const m = /^([A-G]♯?)(.*)$/.exec(s)
+  return m && { root: NAMES.indexOf(m[1]), type: m[2] as ChordType }
+}
+
+// The shared cases: times in beats, all in C major. Another version of the rules (C++ in LYNX) can run the same file.
+describe('shared cases', () => {
+  for (const c of cases)
+    it(c.name, () => {
+      const song = { tonic: 0, mode: 'major' as Mode, blocks: toBlocks(c.chords.map(parse)) }
+      const notes = c.notes.map(([s, l, key], id) => ({ id, start: s * PPQ, len: l * PPQ, key }))
+      const out = applyRules(notes, song, { ...DEFAULT_RULES, ...c.rules }).sort((a, b) => a.id - b.id)
+      expect(out.map((n) => n.key)).toEqual(c.keys)
+      expect(out.map((n) => n.why)).toEqual(c.why)
+      expect(out.map((n) => n.drawn)).toEqual(notes.map((n) => n.key))
+    })
+})
+
+it('uses the raised seventh over V in minor', () => {
+  expect(scaleOver(9, 'minor', { root: 4, type: '' }).sort((a, b) => a - b)).toEqual([0, 2, 4, 5, 8, 9, 11])
+})
+
+it('writes random melodies that already follow the rules', () => {
+  let seed = 1
+  const rand = () => (seed = (seed * 48271) % 2147483647) / 2147483647
+  for (const mode of ['major', 'minor'] as Mode[])
+    for (const p of PROGRESSIONS[mode])
+      for (let tonic = 0; tonic < 12; tonic++)
+        for (const feel of ['calm', 'medium', 'busy'] as Feel[])
+          for (const bars of [4, 8]) {
+            const song = { tonic, mode, blocks: toBlocks(buildChords(p, tonic, bars)) }
+            const tune = randomMelody(song, 0, bars, feel, rand).map((n, id) => ({ ...n, id }))
+            expect(tune.length).toBeGreaterThan(bars)
+            tune.forEach((n, i) => {
+              expect(n.start + n.len).toBeLessThanOrEqual(tune[i + 1]?.start ?? bars * BAR)
+              expect(n.key).toBeGreaterThanOrEqual(53)
+              expect(n.key).toBeLessThanOrEqual(84)
+            })
+            for (const n of applyRules(tune, song, DEFAULT_RULES)) {
+              const chord = chordAt(song.blocks, n.start)!
+              expect(inChord(chord, n.key) || n.why === 'passing' || n.why === 'neighbor').toBe(true)
+              expect(scaleOver(tonic, mode, chord)).toContain(pc(n.key))
+            }
+          }
+})

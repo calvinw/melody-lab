@@ -1,0 +1,136 @@
+import { useId, type ReactNode } from 'react'
+import { Brush, Download, Eraser, Keyboard, Pencil, Play, Redo2, Shuffle, Square, SquareDashedMousePointer, Trash2, Undo2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
+import { Slider } from '@/components/ui/slider'
+import { Switch } from '@/components/ui/switch'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import * as act from './editor/actions.ts'
+import { COLORS } from './editor/colors.ts'
+import { PianoRoll } from './editor/PianoRoll.tsx'
+import { Pick } from './editor/Pick.tsx'
+import { useKeys } from './editor/useKeys.ts'
+import { toggle } from './player.ts'
+import type { Feel } from './rules/generate.ts'
+import { explain } from './rules/explain.ts'
+import type { Rules } from './rules/rules.ts'
+import { BAR, NAMES, PPQ, PROGRESSIONS, type Mode } from './rules/theory.ts'
+import { canRedo, canUndo, endOf, loopOf, placed, redo, ruleSong, set, undo, useStore, type LoopMode, type State, type Tool } from './store.ts'
+
+const cmd = /Mac|iP(hone|ad)/.test(navigator.userAgent) ? '⌘' : 'Ctrl+'
+const TOOLS: [Tool, string, string, ReactNode][] = [
+  ['draw', 'Draw', 'P', <Pencil key="i" />], ['paint', 'Paint', 'B', <Brush key="i" />],
+  ['select', 'Select', 'E', <SquareDashedMousePointer key="i" />], ['erase', 'Delete', 'D', <Eraser key="i" />],
+]
+const STEPS: [string, string][] = [[String(PPQ), '1 beat'], [String(PPQ / 2), '1/2 beat'], [String(PPQ / 3), '1/3 beat'], [String(PPQ / 4), '1/4 beat'], [String(PPQ / 8), '1/8 beat']]
+const KEYS: [string, string][] = [
+  ['Click an empty spot', 'Draw a note; keep holding to move it'], ['Drag a note', 'Move it'], ['Drag its right edge', 'Make it longer or shorter'],
+  ['Right-click', 'Delete (drag to delete several)'], [`${cmd} drag`, 'Select with a box'], [`${cmd} Shift click`, 'Add or remove one note'],
+  ['Shift drag', 'Drag a copy'], ['Hold Option / Alt', 'Ignore the grid while dragging'], [`${cmd}A  ${cmd}D`, 'Select all, select none'],
+  [`${cmd}C  ${cmd}X  ${cmd}V`, 'Copy, cut, paste'], [`${cmd}B`, 'Repeat right after'], ['Delete', 'Delete the selected notes'],
+  ['Shift ↑ ↓', 'Next pitch up or down'], [`${cmd} ↑ ↓`, 'Up or down an octave'], ['Shift ← →', 'Move by one grid step'], ['Shift Q', 'Move note starts to the grid'],
+  [`${cmd} Enter`, 'Loop around the selected notes'], ['Space', 'Play or stop'], [`${cmd}Z  ${cmd}Shift Z`, 'Undo, redo'], ['P  B  E  D', 'Draw, Paint, Select, Delete tools'],
+]
+
+function Toggle({ label, note, checked, disabled, onChange }: { label: string; note?: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+  const id = useId()
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <div className="grid gap-0.5">
+        <Label htmlFor={id} className={disabled ? 'opacity-50' : ''}>{label}</Label>
+        {note && <p className={`text-xs text-muted-foreground ${disabled ? 'opacity-50' : ''}`}>{note}</p>}
+      </div>
+      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
+    </div>
+  )
+}
+const span = (s: State) => {
+  const l = loopOf(s)
+  if (!l) return 'Plays once'
+  if (l[0] === 0 && l[1] === endOf(s.song)) return `Looping all ${s.song.bars} bars`
+  if (l[0] % BAR === 0 && l[1] % BAR === 0) return l[1] - l[0] === BAR ? `Looping bar ${l[0] / BAR + 1}` : `Looping bars ${l[0] / BAR + 1} to ${l[1] / BAR}`
+  const at = (t: number) => `bar ${Math.floor(t / BAR) + 1} beat ${(t % BAR) / PPQ + 1}`
+  return `Looping ${at(l[0])} to ${at(l[1] - PPQ)}`
+}
+
+export default function App() {
+  const s = useStore(), { song, rules } = s
+  useKeys()
+  const notes = placed(s), rule = (change: Partial<Rules>) => set({ rules: { ...rules, ...change } })
+  const one = s.selected.size === 1 ? notes.find((n) => s.selected.has(n.id)) : undefined
+  const moved = notes.filter((n) => n.drawn !== n.key).length, steps = notes.filter((n) => n.why === 'passing' || n.why === 'neighbor').length
+  const [from, to] = act.randomBars(), some = to - from < song.bars
+  const progressions = PROGRESSIONS[song.mode].filter((p) => p.steps.length <= song.bars).map((p) => [p.id, p.label] as const)
+
+  return (
+    <div className="flex min-h-dvh flex-col gap-3 p-3 lg:h-dvh">
+      <header className="flex flex-wrap items-end gap-x-3 gap-y-2">
+        <h1 className="mr-2 self-center text-xl font-bold">Melody Lab</h1>
+        <Pick label="Key" className="w-20" value={String(song.tonic)} onChange={(v) => act.setTonic(+v)} options={NAMES.map((n, i) => [String(i), n])} />
+        <Pick label="Mode" className="w-24" value={song.mode} onChange={(v) => act.setMode(v as Mode)} options={[['minor', 'Minor'], ['major', 'Major']]} />
+        <Pick label="Progression" className="w-72" value={song.progression} onChange={act.setProgression} options={song.progression === 'custom' ? [...progressions, ['custom', 'My chords']] : progressions} />
+        <Pick label="Length" className="w-24" value={String(song.bars)} onChange={(v) => act.setBars(+v as 4 | 8)} options={[['4', '4 bars'], ['8', '8 bars']]} />
+        <div className="grid w-44 gap-1">
+          <div className="flex justify-between text-xs text-muted-foreground"><span id="tempo">Tempo</span><span className="tabular-nums">{s.bpm} BPM</span></div>
+          <div className="flex h-8 items-center"><Slider aria-labelledby="tempo" min={50} max={180} step={1} value={[s.bpm]} onValueChange={([bpm]) => set({ bpm })} /></div>
+        </div>
+        <div className="ml-auto flex gap-2">
+          <Dialog>
+            <DialogTrigger asChild><Button variant="secondary"><Keyboard />Shortcuts</Button></DialogTrigger>
+            <DialogContent className="max-h-[90dvh] overflow-auto sm:max-w-xl">
+              <DialogHeader><DialogTitle>Mouse and keys</DialogTitle><DialogDescription>These follow LYNX SHARE and FL Studio.</DialogDescription></DialogHeader>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 text-sm">
+                {KEYS.map(([k, v]) => <div key={k} className="contents"><dt className="font-medium">{k}</dt><dd className="text-muted-foreground">{v}</dd></div>)}
+              </dl>
+            </DialogContent>
+          </Dialog>
+          <Button variant="secondary" onClick={act.download}><Download />MIDI</Button>
+        </div>
+      </header>
+
+      <div className="flex flex-wrap items-end gap-x-3 gap-y-2" role="toolbar" aria-label="Editor">
+        <Button className="w-24" onClick={toggle}>{s.playing ? <><Square />Stop</> : <><Play />Play</>}</Button>
+        <ToggleGroup type="single" variant="outline" spacing={0} value={s.tool} onValueChange={(v) => v && set({ tool: v as Tool })} aria-label="Tool">
+          {TOOLS.map(([t, name, key, icon]) => <ToggleGroupItem key={t} value={t} title={`${name} (${key})`} className="gap-1.5 data-[state=on]:bg-foreground data-[state=on]:text-background">{icon}{name}</ToggleGroupItem>)}
+        </ToggleGroup>
+        <Pick label="Grid" className="w-26" value={String(s.step)} onChange={(v) => set({ step: +v })} options={STEPS} />
+        <Pick label="Loop" className="w-40" value={s.loopMode} onChange={(v) => set({ loopMode: v as LoopMode, ...(v === 'follow' ? { range: [0, endOf(song)] as [number, number] } : {}) })}
+          options={[['all', `All ${song.bars} bars`], ['follow', "Bar I'm editing"], ['range', 'Picked on ruler'], ['off', 'Off']]} />
+        <Pick label="Random feel" className="w-26" value={s.feel} onChange={(v) => set({ feel: v as Feel })} options={[['calm', 'Calm'], ['medium', 'Medium'], ['busy', 'Busy']]} />
+        <Button variant="secondary" onClick={act.randomise}><Shuffle />{some ? `Random in bar${to - from > 1 ? `s ${from + 1}–${to}` : ` ${from + 1}`}` : 'Random melody'}</Button>
+        <div className="ml-auto flex gap-2">
+          <Button variant="secondary" size="icon" aria-label="Undo" title={`Undo (${cmd}Z)`} disabled={!canUndo()} onClick={undo}><Undo2 /></Button>
+          <Button variant="secondary" size="icon" aria-label="Redo" title={`Redo (${cmd}Shift Z)`} disabled={!canRedo()} onClick={redo}><Redo2 /></Button>
+          <Button variant="secondary" disabled={!notes.length} onClick={act.clear}><Trash2 />Clear</Button>
+        </div>
+      </div>
+
+      <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_270px]">
+        <div className="h-[65dvh] min-h-0 lg:h-auto"><PianoRoll /></div>
+        <aside className="flex flex-col gap-4 overflow-auto rounded-lg border border-white/10 bg-card p-4" aria-label="Rules">
+          <h2 className="font-semibold">Rules</h2>
+          <Toggle label="Snap to chords" note="Notes go to the nearest lit row." checked={rules.snap} onChange={(snap) => rule({ snap })} />
+          <Toggle label="Keep passing notes" note="Quick steps between two notes, like C D E." checked={rules.passing} disabled={!rules.snap} onChange={(passing) => rule({ passing })} />
+          <Toggle label="Keep neighbor notes" note="Quick steps out and back, like C D C." checked={rules.neighbor} disabled={!rules.snap} onChange={(neighbor) => rule({ neighbor })} />
+          <Pick label="Quick means up to" value={String(rules.quickest)} onChange={(v) => rule({ quickest: +v })} options={[[String(PPQ / 4), '1/4 beat'], [String(PPQ / 2), '1/2 beat'], [String((PPQ * 3) / 4), '3/4 beat']]} />
+          <ul className="grid gap-1.5 text-xs text-muted-foreground">
+            <li className="flex items-center gap-2"><span className="h-3 w-6 rounded-sm" style={{ background: COLORS.note }} />On the chord</li>
+            <li className="flex items-center gap-2"><span className="h-3 w-6 rounded-sm" style={{ background: COLORS.step }} />Passing or neighbor note</li>
+            <li className="flex items-center gap-2"><span className="h-3 w-6 rounded-sm bg-[#5f272c]" />Lit row: the chord's root</li>
+            <li className="flex items-center gap-2"><span className="h-3 w-6 rounded-sm bg-[#3e2227]" />Lit row: other chord notes</li>
+          </ul>
+          <hr />
+          <Toggle label="Show where notes moved from" checked={s.outlines} onChange={(outlines) => set({ outlines })} />
+          <Toggle label="Play the chords" checked={s.chordsOn} onChange={(chordsOn) => set({ chordsOn })} />
+          <hr />
+          <p className="text-sm" data-testid="why">{one ? explain(one, notes, ruleSong(song).blocks) : `Select one note (${cmd} click) to see why it is where it is.`}</p>
+        </aside>
+      </main>
+      <footer className="flex flex-wrap justify-between gap-x-6 text-sm text-muted-foreground">
+        <p role="status">{s.message || `${notes.length} notes: ${moved} moved by the rules, ${steps} kept as steps.${s.selected.size ? ` ${s.selected.size} selected.` : ''}`}</p>
+        <p data-testid="loop">{span(s)}</p>
+      </footer>
+    </div>
+  )
+}

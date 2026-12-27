@@ -1,0 +1,45 @@
+// The keyboard, as in LYNX SHARE and FL Studio: Cmd on a Mac (Ctrl also works), Ctrl elsewhere.
+import { useEffect } from 'react'
+import { toggle } from '../player.ts'
+import { holding, redo, set, undo } from '../store.ts'
+import * as act from './actions.ts'
+
+export function useKeys() {
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      const at = e.target as HTMLElement
+      if (holding() || at.closest('input, textarea') || document.querySelector('[role=dialog], [role=listbox]')) return
+      const cmd = e.metaKey || e.ctrlKey, k = e.key.length === 1 ? e.key.toLowerCase() : e.key
+      const onSlider = at.closest('[role=slider]') !== null
+      const run = (f: () => void) => { e.preventDefault(); e.stopPropagation(); f() }
+      if (e.code === 'Space' && !cmd && !e.altKey) return run(() => { if (!e.repeat) toggle() })
+      if (e.altKey) return
+      if (cmd && e.shiftKey) return k === 'z' ? run(redo) : undefined
+      if (cmd) {
+        const on: Record<string, () => void> = {
+          a: act.selectAll, c: act.copyNotes, x: act.cutNotes, v: act.pasteNotes, b: act.repeat, d: act.deselect,
+          z: undo, y: redo, Enter: act.loopSelection, ArrowUp: () => act.pitch(1, true), ArrowDown: () => act.pitch(-1, true),
+        }
+        return on[k] ? run(on[k]) : undefined
+      }
+      if (e.shiftKey) {
+        if (onSlider) return
+        const on: Record<string, () => void> = {
+          ArrowUp: () => act.pitch(1, false), ArrowDown: () => act.pitch(-1, false), ArrowLeft: () => act.shift(-1), ArrowRight: () => act.shift(1),
+          q: act.quantizeStarts,
+        }
+        return on[k] ? run(on[k]) : undefined
+      }
+      const on: Record<string, () => void> = {
+        p: () => set({ tool: 'draw' }), b: () => set({ tool: 'paint' }), d: () => set({ tool: 'erase' }), e: () => set({ tool: 'select' }),
+        Delete: act.removeNotes, Backspace: act.removeNotes,
+      }
+      if (on[k]) run(() => on[k]())
+    }
+    // Space released on a focused button would press it too
+    const up = (e: KeyboardEvent) => { if (e.code === 'Space' && !(e.target as HTMLElement).closest('input, textarea, [role=dialog], [role=listbox]')) e.preventDefault() }
+    window.addEventListener('keydown', down, true)
+    window.addEventListener('keyup', up, true)
+    return () => { window.removeEventListener('keydown', down, true); window.removeEventListener('keyup', up, true) }
+  }, [])
+}

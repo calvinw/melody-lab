@@ -1,0 +1,125 @@
+// Everything a key or a button can do.
+import { stop, preview } from '../player.ts'
+import { midiFile } from '../midi.ts'
+import { randomMelody } from '../rules/generate.ts'
+import { BAR, buildChords, NAMES, PROGRESSIONS, type Chord, type Mode } from '../rules/theory.ts'
+import { edit, endOf, get, inside, loopOf, placed, ruleSong, set, workAt } from '../store.ts'
+import { around, copy, move, nextId, nudgePitch, paste, quantize, repeatAt, type Clip } from './ops.ts'
+
+let clipboard: Clip = []
+const say = (message: string) => set({ message })
+const count = (n: number) => `${n} ${n === 1 ? 'note' : 'notes'}`
+const shown = () => new Map(placed().map((n) => [n.id, n.key]))
+/** The selected notes, or all of them when none is selected (as in LYNX). */
+const chosen = () => get().selected.size ? get().selected : new Set(inside(get().song).map((n) => n.id))
+
+export const selectAll = () => set({ selected: new Set(inside(get().song).map((n) => n.id)) })
+export const deselect = () => set({ selected: new Set() })
+export function copyNotes() {
+  clipboard = copy(placed(), get().selected)
+  say(clipboard.length ? `Copied ${count(clipboard.length)}.` : 'There are no notes to copy.')
+}
+export function removeNotes(ids: ReadonlySet<number> = get().selected) {
+  if (!ids.size) return say('Select some notes first.')
+  edit({ notes: get().song.notes.filter((n) => !ids.has(n.id)) }, { selected: new Set() })
+}
+export function cutNotes() {
+  const ids = chosen()
+  if (!ids.size) return
+  clipboard = copy(placed(), ids)
+  removeNotes(ids)
+  say(`Cut ${count(clipboard.length)}.`)
+}
+function add(clip: Clip, at: number, full: string) {
+  const { song } = get(), out = paste(song.notes, clip, at, endOf(song))
+  if (!out.ids.size) return say(full)
+  edit({ notes: out.notes }, { selected: out.ids, ...workAt(at) })
+  if (out.ids.size < clip.length) say(`${count(clip.length - out.ids.size)} fell past the last bar and were left out.`)
+}
+/** At the start of a stretch picked on the ruler; otherwise in the bar after the notes that were copied. */
+export function pasteNotes() {
+  if (!clipboard.length) return say('Copy some notes first.')
+  const s = get(), picked = s.loopMode === 'range' ? loopOf(s) : null
+  add(clipboard, picked ? picked[0] : repeatAt(clipboard), 'No room after the last bar. Click a bar number to choose where to paste.')
+}
+export function repeat() {
+  const clip = copy(placed(), get().selected)
+  if (clip.length) add(clip, repeatAt(clip), 'No room after the last bar.')
+}
+export function shift(steps: number) {
+  const { song, step } = get(), ids = chosen()
+  edit({ notes: move(song.notes, shown(), ids, steps * step, 0, endOf(song)) })
+}
+export function pitch(dir: 1 | -1, octave: boolean) {
+  const { song, rules } = get(), ids = chosen()
+  if (!ids.size) return
+  const near = inside(song), far = song.notes.filter((n) => !near.includes(n))
+  edit({ notes: [...(octave ? move(near, shown(), ids, 0, 12 * dir, endOf(song)) : nudgePitch(near, ids, dir, ruleSong(song), rules)), ...far] })
+  const first = placed().find((n) => ids.has(n.id))
+  if (first) preview(first.key)
+}
+export function quantizeStarts() {
+  const { song, step } = get()
+  edit({ notes: quantize(song.notes, chosen(), step, endOf(song)) }, { message: 'Note starts moved to the grid.' })
+}
+export function loopSelection() {
+  const clip = copy(placed(), get().selected)
+  if (clip.length) set({ loopMode: 'range', range: around(clip) })
+}
+/** The bars a random melody would fill: the ones being looped, or all of them. */
+export function randomBars(): [number, number] {
+  const s = get(), loop = loopOf(s) ?? [0, endOf(s.song)]
+  return [Math.floor(loop[0] / BAR), Math.ceil(loop[1] / BAR)]
+}
+export function randomise() {
+  const { song, feel } = get(), [from, to] = randomBars()
+  const kept = song.notes.filter((n) => n.start < from * BAR || n.start >= to * BAR)
+  let id = nextId(song.notes)
+  edit({ notes: [...kept, ...randomMelody(ruleSong(song), from, to, feel).map((n) => ({ ...n, id: id++ }))] }, { selected: new Set() })
+}
+export const clear = () => edit({ notes: [] }, { selected: new Set(), message: 'Cleared. Undo brings it back.' })
+
+export function setTonic(tonic: number) {
+  const { song } = get()
+  const by = ((tonic - song.tonic + 18) % 12) - 6
+  edit({
+    tonic, chords: song.chords.map((c) => c && { ...c, root: (c.root + by + 12) % 12 }),
+    notes: song.notes.map((n) => ({ ...n, key: Math.min(127, Math.max(0, n.key + by)) })),
+  })
+}
+export function setMode(mode: Mode) {
+  const { song } = get()
+  if (mode === song.mode) return
+  const p = PROGRESSIONS[mode][0]
+  edit({ mode, progression: p.id, chords: buildChords(p, song.tonic, song.bars) })
+}
+export function setProgression(id: string) {
+  const { song } = get(), p = PROGRESSIONS[song.mode].find((x) => x.id === id)
+  if (p) edit({ progression: id, chords: buildChords(p, song.tonic, song.bars) })
+}
+export function setBars(bars: 4 | 8) {
+  const { song } = get()
+  if (bars === song.bars) return
+  const long = PROGRESSIONS[song.mode].some((p) => p.id === song.progression && p.steps.length > 4)
+  const ids = new Set(song.notes.filter((n) => n.start < bars * BAR).map((n) => n.id))
+  edit(
+    { bars, chords: bars === 8 ? [...song.chords, ...song.chords] : song.chords.slice(0, 4), progression: bars === 4 && long ? 'custom' : song.progression },
+    { selected: new Set([...get().selected].filter((i) => ids.has(i))), ...(get().loopMode === 'range' ? { loopMode: 'all' as const } : {}) },
+  )
+}
+export function setChord(bar: number, chord: Chord | null) {
+  const { song } = get()
+  edit({ chords: song.chords.map((c, i) => (i === bar ? chord : c)), progression: 'custom' }, workAt(bar * BAR))
+}
+export function download() {
+  const s = get(), notes = placed(s)
+  if (!notes.length) return say('Draw a melody first.')
+  const url = URL.createObjectURL(new Blob([midiFile(notes, ruleSong(s.song).blocks, s.bpm, endOf(s.song))], { type: 'audio/midi' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `melody ${NAMES[s.song.tonic].replace('♯', ' sharp')} ${s.song.mode}.mid`
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 5000)
+  say('Saved a MIDI file with the melody and the chords as they sound now.')
+}
+export { stop }

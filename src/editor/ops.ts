@@ -1,0 +1,61 @@
+// What the keys and the mouse do to notes. Pitches are read as they sound (after the rules), so what you see is what moves.
+import { applyRules, type Placed, type Rules, type Song } from '../rules/rules.ts'
+import { BAR, PPQ, type Note } from '../rules/theory.ts'
+
+type Ids = ReadonlySet<number>
+const clampKey = (k: number) => Math.min(127, Math.max(0, k))
+export const nextId = (notes: Note[]) => notes.reduce((m, n) => Math.max(m, n.id), -1) + 1
+
+/** Moves notes in time and pitch. Moving only in time keeps each note's drawn pitch. */
+export function move(notes: Note[], shown: Map<number, number>, ids: Ids, ticks: number, keys: number, end: number): Note[] {
+  const mine = notes.filter((n) => ids.has(n.id))
+  if (!mine.length) return notes
+  const left = Math.min(...mine.map((n) => n.start)), right = Math.max(...mine.map((n) => n.start + n.len))
+  const dt = Math.max(-left, Math.min(ticks, Math.max(0, end - right)))
+  return notes.map((n) => ids.has(n.id) ? { ...n, start: n.start + dt, key: keys ? clampKey((shown.get(n.id) ?? n.key) + keys) : n.key } : n)
+}
+
+/** One step up or down: to the next pitch the rules allow, or a semitone when nothing holds the note. */
+export function nudgePitch(notes: Note[], ids: Ids, dir: 1 | -1, song: Song, rules: Rules): Note[] {
+  const now = new Map(applyRules(notes, song, rules).map((n) => [n.id, n.key]))
+  const found = new Map<number, number>()
+  for (let d = 1; d <= 12 && found.size < ids.size; d++) {
+    const tried = notes.map((n) => ids.has(n.id) ? { ...n, key: clampKey(now.get(n.id)! + d * dir) } : n)
+    const drawn = new Map(tried.map((n) => [n.id, n.key]))
+    for (const n of applyRules(tried, song, rules))
+      if (ids.has(n.id) && !found.has(n.id) && (n.key - now.get(n.id)!) * dir > 0) found.set(n.id, drawn.get(n.id)!)
+  }
+  return notes.map((n) => found.has(n.id) ? { ...n, key: found.get(n.id)! } : n)
+}
+
+export const resize = (notes: Note[], ids: Ids, by: number, min: number, end: number): Note[] =>
+  notes.map((n) => ids.has(n.id) ? { ...n, len: Math.max(Math.min(min, n.len), Math.min(n.len + by, end - n.start)) } : n)
+
+export const quantize = (notes: Note[], ids: Ids, step: number, end: number): Note[] =>
+  notes.map((n) => {
+    if (!ids.has(n.id)) return n
+    const start = Math.min(Math.round(n.start / step) * step, end - step)
+    return { ...n, start, len: Math.min(n.len, end - start) }
+  })
+
+export type Clip = { start: number; len: number; key: number }[]
+export const copy = (shown: Placed[], ids: Ids): Clip =>
+  shown.filter((n) => !ids.size || ids.has(n.id)).map(({ start, len, key }) => ({ start, len, key }))
+
+/** Adds copies so that the first starts at `at`; what falls past the end is left out. */
+export function paste(notes: Note[], clip: Clip, at: number, end: number): { notes: Note[]; ids: Set<number> } {
+  const first = Math.min(...clip.map((n) => n.start))
+  let id = nextId(notes)
+  const added = clip.map((n) => ({ ...n, start: n.start - first + at })).filter((n) => n.start < end)
+    .map((n) => ({ ...n, id: id++, len: Math.min(n.len, end - n.start) }))
+  return { notes: [...notes, ...added], ids: new Set(added.map((n) => n.id)) }
+}
+/** Whole bars later: the same place in the bar, just after the bars the notes fill (Cmd+B). */
+export function repeatAt(clip: Clip): number {
+  const first = Math.min(...clip.map((n) => n.start)), last = Math.max(...clip.map((n) => n.start + n.len))
+  return first + Math.max(1, Math.ceil(last / BAR) - Math.floor(first / BAR)) * BAR
+}
+/** The beats around some notes, for looping them. */
+export function around(clip: Clip): [number, number] {
+  return [Math.floor(Math.min(...clip.map((n) => n.start)) / PPQ) * PPQ, Math.ceil(Math.max(...clip.map((n) => n.start + n.len)) / PPQ) * PPQ]
+}
