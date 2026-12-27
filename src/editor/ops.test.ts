@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
-import { DEFAULT_RULES } from '../rules/rules.ts'
+import { applyRules, DEFAULT_RULES } from '../rules/rules.ts'
 import { BAR, PPQ, toBlocks } from '../rules/theory.ts'
 import { midiFile } from '../midi.ts'
-import { around, move, nudgePitch, paste, repeatAt, resize } from './ops.ts'
+import { around, copy, move, nudgePitch, paste, repeatAt, resize } from './ops.ts'
 
 const song = { tonic: 0, mode: 'major' as const, blocks: toBlocks([{ root: 0, type: '' }]) }
 const n = (id: number, start: number, len: number, key: number) => ({ id, start: start * PPQ, len: len * PPQ, key })
@@ -31,4 +31,14 @@ it('writes a MIDI file with a tempo, melody and chord track', () => {
   const f = midiFile([n(0, 0, 1, 60)], song.blocks, 120, BAR)
   expect(String.fromCharCode(...f.slice(0, 4))).toBe('MThd')
   expect(f[11]).toBe(3)
+})
+it('keeps the laid-down pitches through copying, group moves and octaves', () => {
+  const notes = [n(0, 0, 1, 61), n(1, 1, 1, 66)], ids = new Set([0, 1])
+  const placed = applyRules(notes, song, DEFAULT_RULES), shown = new Map(placed.map((x) => [x.id, x.key]))
+  expect(placed.map((x) => x.key)).toEqual([60, 67])
+  expect(copy(placed, ids).map((x) => x.key)).toEqual([61, 66])
+  expect(move(notes, shown, ids, PPQ, 2, BAR).map((x) => x.key)).toEqual([63, 68])
+  expect(move(notes, shown, new Set([0]), 0, 12, BAR)[0].key).toBe(73)
+  // a single note goes where it is dropped, counted from where it was seen
+  expect(move(notes, shown, new Set([0]), 0, 2, BAR)[0].key).toBe(62)
 })

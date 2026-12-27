@@ -1,4 +1,5 @@
-// What the keys and the mouse do to notes. Pitches are read as they sound (after the rules), so what you see is what moves.
+// What the keys and the mouse do to notes. A note's `key` is where it was laid down; the rules decide where it sounds.
+// Edits carry the laid-down pitches along, so the unsnapped version survives them.
 import { applyRules, type Placed, type Rules, type Song } from '../rules/rules.ts'
 import { BAR, PPQ, type Note } from '../rules/theory.ts'
 
@@ -6,21 +7,23 @@ type Ids = ReadonlySet<number>
 const clampKey = (k: number) => Math.min(127, Math.max(0, k))
 export const nextId = (notes: Note[]) => notes.reduce((m, n) => Math.max(m, n.id), -1) + 1
 
-/** Moves notes in time and pitch. Moving only in time keeps each note's drawn pitch. */
+/** Moves notes in time and pitch. One note dragged up or down goes to the row it is dropped on; a group, or a move of
+ *  whole octaves, shifts the laid-down pitches, which keeps their shape. */
 export function move(notes: Note[], shown: Map<number, number>, ids: Ids, ticks: number, keys: number, end: number): Note[] {
   const mine = notes.filter((n) => ids.has(n.id))
   if (!mine.length) return notes
   const left = Math.min(...mine.map((n) => n.start)), right = Math.max(...mine.map((n) => n.start + n.len))
+  const asSounds = mine.length === 1 && keys % 12 !== 0
   const dt = Math.max(-left, Math.min(ticks, Math.max(0, end - right)))
-  return notes.map((n) => ids.has(n.id) ? { ...n, start: n.start + dt, key: keys ? clampKey((shown.get(n.id) ?? n.key) + keys) : n.key } : n)
+  return notes.map((n) => ids.has(n.id) ? { ...n, start: n.start + dt, key: clampKey((asSounds ? shown.get(n.id) ?? n.key : n.key) + keys) } : n)
 }
 
 /** One step up or down: to the next pitch the rules allow, or a semitone when nothing holds the note. */
 export function nudgePitch(notes: Note[], ids: Ids, dir: 1 | -1, song: Song, rules: Rules): Note[] {
   const now = new Map(applyRules(notes, song, rules).map((n) => [n.id, n.key]))
   const found = new Map<number, number>()
-  for (let d = 1; d <= 12 && found.size < ids.size; d++) {
-    const tried = notes.map((n) => ids.has(n.id) ? { ...n, key: clampKey(now.get(n.id)! + d * dir) } : n)
+  for (let d = 1; d <= 24 && found.size < ids.size; d++) {
+    const tried = notes.map((n) => ids.has(n.id) ? { ...n, key: clampKey(n.key + d * dir) } : n)
     const drawn = new Map(tried.map((n) => [n.id, n.key]))
     for (const n of applyRules(tried, song, rules))
       if (ids.has(n.id) && !found.has(n.id) && (n.key - now.get(n.id)!) * dir > 0) found.set(n.id, drawn.get(n.id)!)
@@ -44,7 +47,7 @@ export const setFree = (notes: Note[], shown: Map<number, number>, ids: Ids, fre
   notes.map((n) => ids.has(n.id) ? { ...n, key: shown.get(n.id) ?? n.key, free } : n)
 
 export const copy = (shown: Placed[], ids: Ids): Clip =>
-  shown.filter((n) => !ids.size || ids.has(n.id)).map(({ start, len, key, free }) => ({ start, len, key, free }))
+  shown.filter((n) => !ids.size || ids.has(n.id)).map(({ start, len, drawn, free }) => ({ start, len, key: drawn, free }))
 
 /** Adds copies so that the first starts at `at`; what falls past the end is left out. */
 export function paste(notes: Note[], clip: Clip, at: number, end: number): { notes: Note[]; ids: Set<number> } {
