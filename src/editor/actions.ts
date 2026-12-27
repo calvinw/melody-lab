@@ -63,8 +63,11 @@ export function setSnap(snap: boolean) {
   const { song, rules } = get()
   if (holding() || snap === rules.snap) return
   edit(snap ? {} : { notes: settle(song.notes, shown()) }, { rules: { ...rules, snap }, trace: snap })
-  const moved = snap ? placed().filter((n) => n.key !== n.drawn).length : 0
-  if (moved) say(`${count(moved)} moved to fit the chords. The outlines show where they were, until your next edit. Undo puts them back.`)
+  if (snap) sayMoved(' Undo puts them back.')
+}
+function sayMoved(more = '') {
+  const moved = placed().filter((n) => n.key !== n.drawn).length
+  if (moved) say(`${count(moved)} moved to fit the chords. The outlines show where they were, until your next edit.${more}`)
 }
 /** Frees the notes, or snaps them again when they are all free already. */
 export function toggleFree(ids: ReadonlySet<number> = get().selected) {
@@ -86,11 +89,14 @@ export function randomBars(): [number, number] {
   const s = get(), loop = loopOf(s) ?? [0, endOf(s.song)]
   return [Math.floor(loop[0] / BAR), Math.ceil(loop[1] / BAR)]
 }
+/** Any pitches at all. With the snap on they land snapped, with outlines where they were. */
 export function randomise() {
-  const { song, feel } = get(), [from, to] = randomBars()
-  const kept = song.notes.filter((n) => n.start < from * BAR || n.start >= to * BAR)
+  const { song, feel, rules } = get(), [from, to] = randomBars()
+  // the notes that stay are settled first, so only the new ones get an outline
+  const kept = settle(song.notes, shown()).filter((n) => n.start < from * BAR || n.start >= to * BAR)
   let id = nextId(song.notes)
-  edit({ notes: [...kept, ...randomMelody(ruleSong(song), from, to, feel).map((n) => ({ ...n, id: id++ }))] }, { selected: new Set() })
+  edit({ notes: [...kept, ...randomMelody(from, to, feel).map((n) => ({ ...n, id: id++ }))] }, { selected: new Set(), trace: rules.snap })
+  if (rules.snap) sayMoved()
 }
 export const clear = () => edit({ notes: [] }, { selected: new Set(), message: 'Cleared. Undo brings it back.' })
 
