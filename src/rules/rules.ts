@@ -1,5 +1,5 @@
 // The melody rules. Drawn notes go in; the notes to show and play come out, each with the reason for its pitch.
-// The drawn notes are never changed, so any rule can be switched off again.
+// The notes passed in are never changed; the editor makes the new pitches permanent when the snap is switched off.
 //
 // 1. Snap to chords: a note goes to the nearest note of the chord at its start, a tie goes down. Notes that start
 //    together keep apart: the upper one takes the next chord note up. No chord there: the note stays as drawn.

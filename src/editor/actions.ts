@@ -3,8 +3,8 @@ import { stop, preview } from '../player.ts'
 import { midiFile } from '../midi.ts'
 import { randomMelody } from '../rules/generate.ts'
 import { BAR, buildChords, NAMES, PROGRESSIONS, type Chord, type Mode } from '../rules/theory.ts'
-import { edit, endOf, get, inside, loopOf, placed, ruleSong, set, workAt } from '../store.ts'
-import { around, copy, setFree, move, nextId, nudgePitch, paste, quantize, repeatAt, type Clip } from './ops.ts'
+import { edit, endOf, get, holding, inside, loopOf, placed, ruleSong, set, workAt } from '../store.ts'
+import { around, copy, setFree, settle, move, nextId, nudgePitch, paste, quantize, repeatAt, type Clip } from './ops.ts'
 
 let clipboard: Clip = []
 const say = (message: string) => set({ message })
@@ -58,11 +58,13 @@ export function pitch(dir: 1 | -1, octave: boolean) {
   const first = placed().find((n) => ids.has(n.id))
   if (first) preview(first.key)
 }
-/** Switching the snap on outlines where the notes were, so the moves can be seen. */
+/** On: the notes go to the chords, with outlines where they were. Off: they stay where they are. Either is one undo step. */
 export function setSnap(snap: boolean) {
-  set({ rules: { ...get().rules, snap }, trace: snap, message: '' })
+  const { song, rules } = get()
+  if (holding() || snap === rules.snap) return
+  edit(snap ? {} : { notes: settle(song.notes, shown()) }, { rules: { ...rules, snap }, trace: snap })
   const moved = snap ? placed().filter((n) => n.key !== n.drawn).length : 0
-  if (moved) say(`${count(moved)} moved to fit the chords. The outlines show where they were, until your next edit.`)
+  if (moved) say(`${count(moved)} moved to fit the chords. The outlines show where they were, until your next edit. Undo puts them back.`)
 }
 /** Frees the notes, or snaps them again when they are all free already. */
 export function toggleFree(ids: ReadonlySet<number> = get().selected) {

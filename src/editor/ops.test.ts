@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { applyRules, DEFAULT_RULES } from '../rules/rules.ts'
 import { BAR, PPQ, toBlocks } from '../rules/theory.ts'
 import { midiFile } from '../midi.ts'
-import { around, copy, move, nudgePitch, paste, repeatAt, resize } from './ops.ts'
+import { around, copy, move, nudgePitch, paste, repeatAt, resize, settle } from './ops.ts'
 
 const song = { tonic: 0, mode: 'major' as const, blocks: toBlocks([{ root: 0, type: '' }]) }
 const n = (id: number, start: number, len: number, key: number) => ({ id, start: start * PPQ, len: len * PPQ, key })
@@ -41,4 +41,11 @@ it('keeps the laid-down pitches through copying, group moves and octaves', () =>
   expect(move(notes, shown, new Set([0]), 0, 12, BAR)[0].key).toBe(73)
   // a single note goes where it is dropped, counted from where it was seen
   expect(move(notes, shown, new Set([0]), 0, 2, BAR)[0].key).toBe(62)
+})
+it('settles notes where they sound, and snapping them again moves nothing', () => {
+  const notes = [n(0, 0, 0.5, 60), n(1, 0.5, 0.5, 62), n(2, 1, 1, 64), n(3, 2, 1, 66)]
+  const placed = applyRules(notes, song, DEFAULT_RULES)
+  const settled = settle(notes, new Map(placed.map((x) => [x.id, x.key])))
+  expect(settled.map((x) => x.key)).toEqual([60, 62, 64, 67])
+  expect(applyRules(settled, song, DEFAULT_RULES).map((x) => x.key)).toEqual([60, 62, 64, 67])
 })

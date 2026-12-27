@@ -1,4 +1,4 @@
-// The app's state. `song` can be undone; everything else is a setting. Both are kept in this browser.
+// The app's state. `song` and the snap switch can be undone; everything else is a setting. Both are kept in this browser.
 import { useSyncExternalStore } from 'react'
 import { applyRules, DEFAULT_RULES, type Placed, type Rules, type Song } from './rules/rules.ts'
 import type { Feel } from './rules/generate.ts'
@@ -44,7 +44,10 @@ let state: State = {
   loopMode: 'all', range: [0, BAR], tool: 'draw', lastLen: PPQ, ...saved(),
   selected: new Set(), playing: false, trace: false, message: '',
 }
-let past: SongState[] = [], future: SongState[] = [], held: SongState | null = null
+/** Undo brings back the snap switch too, so undoing a snap shows the notes as they were laid down. */
+interface Step { song: SongState; snap: boolean }
+const here = (): Step => ({ song: state.song, snap: state.rules.snap })
+let past: Step[] = [], future: Step[] = [], held: SongState | null = null
 let saving = 0
 const listeners = new Set<() => void>()
 
@@ -64,7 +67,7 @@ export const useStore = () => useSyncExternalStore((l) => { listeners.add(l); re
 
 /** One undoable change to the song. */
 export function edit(change: Partial<SongState>, more: Partial<State> = {}) {
-  past = [...past.slice(-199), state.song]
+  past = [...past.slice(-199), here()]
   future = []
   set({ message: '', trace: false, ...more, song: { ...state.song, ...change } })
 }
@@ -77,26 +80,28 @@ export function release(keep = true) {
   held = null
   if (!keep) return set({ song: before })
   if (JSON.stringify(before.notes) === JSON.stringify(state.song.notes)) return
-  past = [...past.slice(-199), before]
+  past = [...past.slice(-199), { song: before, snap: state.rules.snap }]
   future = []
   set({})
 }
 export const holding = () => held !== null
 export const canUndo = () => past.length > 0
 export const canRedo = () => future.length > 0
+const goTo = ({ song, snap }: Step, message: string) =>
+  set({ song, rules: { ...state.rules, snap }, selected: new Set(), trace: false, message })
 export function undo() {
-  const song = past.at(-1)
-  if (!song || held) return
-  future = [state.song, ...future]
+  const step = past.at(-1)
+  if (!step || held) return
+  future = [here(), ...future]
   past = past.slice(0, -1)
-  set({ song, selected: new Set(), trace: false, message: 'Undone.' })
+  goTo(step, 'Undone.')
 }
 export function redo() {
-  const [song, ...rest] = future
-  if (!song || held) return
-  past = [...past, state.song]
+  const [step, ...rest] = future
+  if (!step || held) return
+  past = [...past, here()]
   future = rest
-  set({ song, selected: new Set(), trace: false, message: 'Redone.' })
+  goTo(step, 'Redone.')
 }
 
 export const endOf = (s: SongState) => s.bars * BAR

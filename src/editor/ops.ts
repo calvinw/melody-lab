@@ -1,5 +1,6 @@
-// What the keys and the mouse do to notes. A note's `key` is where it was laid down; the rules decide where it sounds.
-// Edits carry the laid-down pitches along, so the unsnapped version survives them.
+// What the keys and the mouse do to notes. While the snap is on, a note's `key` is where it was laid down and the rules
+// decide where it sounds, so a passing note can find its place once the note after it is drawn. Switching the snap off
+// settles the notes where they sound.
 import { applyRules, type Placed, type Rules, type Song } from '../rules/rules.ts'
 import { BAR, PPQ, type Note } from '../rules/theory.ts'
 
@@ -42,6 +43,10 @@ export const quantize = (notes: Note[], ids: Ids, step: number, end: number): No
   })
 
 export type Clip = Omit<Note, 'id'>[]
+/** Makes the pitches that sound the notes' own. */
+export const settle = (notes: Note[], shown: Map<number, number>): Note[] =>
+  notes.map((n) => ({ ...n, key: shown.get(n.id) ?? n.key }))
+
 /** Frees notes from the rules where they sound now, or hands them back. */
 export const setFree = (notes: Note[], shown: Map<number, number>, ids: Ids, free: boolean): Note[] =>
   notes.map((n) => ids.has(n.id) ? { ...n, key: shown.get(n.id) ?? n.key, free } : n)

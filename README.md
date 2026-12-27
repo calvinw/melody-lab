@@ -36,7 +36,9 @@ Times there are in beats and every case is in C major. In the code, times are ti
 
 A **free** note is outside the rules and stays where it was put.
 
-The drawn pitches are kept, so switching a rule off brings them back.
+Switching the snap on moves the notes and outlines where they were until the next edit; undo puts them back. While it is
+on, a note's drawn pitch is remembered, so a passing note finds its place once the note after it is drawn. Switching the
+snap off leaves every note where it sounds.
 
 ## GitHub Pages
 
