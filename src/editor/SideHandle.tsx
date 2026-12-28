@@ -1,7 +1,7 @@
 import { useRef } from 'react'
-import { set, SIDE, useStore } from '../store.ts'
+import { set, SIDE, SIDE_MIN, useStore } from '../store.ts'
 
-const MIN = 250, MAX = 520
+const MIN = SIDE_MIN, MAX = 520
 const clamp = (w: number) => Math.round(Math.min(MAX, window.innerWidth / 2, Math.max(MIN, w)))
 
 /** The gap beside the sidebar: drag it to change the width, double-click for the usual one. */

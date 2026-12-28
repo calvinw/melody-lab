@@ -19,7 +19,7 @@ import type { Feel } from './rules/generate.ts'
 import { explain } from './rules/explain.ts'
 import type { Rules } from './rules/rules.ts'
 import { BAR, PPQ, type Melody } from './rules/theory.ts'
-import { canRedo, canUndo, endOf, loopOf, placed, redo, ruleSong, set, undo, useStore, type LoopMode, type State, type Tool } from './store.ts'
+import { canRedo, canUndo, endOf, loopOf, placed, redo, ruleSong, set, undo, useStore, type LoopMode, type State, type Tool, type Track } from './store.ts'
 
 const cmd = /Mac|iP(hone|ad)/.test(navigator.userAgent) ? '⌘' : 'Ctrl+'
 const TOOLS: [Tool, string, string, ReactNode][] = [
@@ -48,6 +48,13 @@ function Toggle({ label, note, checked, disabled, onChange }: { label: string; n
       </div>
       <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
     </div>
+  )
+}
+/** As in a DAW: S plays only the soloed tracks, one or several. */
+function Solo({ track, name, on }: { track: Track; name: string; on: boolean }) {
+  return (
+    <button type="button" aria-label={`Solo ${name}`} aria-pressed={on} title={on ? `Stop soloing ${name}` : `Solo ${name}`} onClick={() => act.toggleSolo(track)}
+      className={`size-8 rounded-md border text-sm font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring ${on ? 'border-[#ffd23f] bg-[#ffd23f] text-[#141519]' : 'border-input text-muted-foreground hover:bg-white/10 hover:text-foreground'}`}>S</button>
   )
 }
 const span = (s: State) => {
@@ -112,7 +119,7 @@ export default function App() {
         </div>
       </div>
 
-      <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_min(var(--side),50vw)]" style={{ '--side': `${s.side}px` } as CSSProperties}>
+      <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_clamp(290px,var(--side),50vw)]" style={{ '--side': `${s.side}px` } as CSSProperties}>
         <div className="h-[65dvh] min-h-0 lg:h-auto"><PianoRoll /></div>
         <div className="relative min-h-0"><SideHandle /><aside className="flex h-full flex-col gap-2.5 overflow-auto rounded-lg border border-white/10 bg-card p-4" aria-label="Settings">
           <h2 className="font-semibold">Editing</h2>
@@ -121,9 +128,8 @@ export default function App() {
             options={[['all', `All ${song.bars} bars`], ['follow', "Bar I'm editing"], ['range', 'Picked on ruler'], ['off', 'Off']]} />
           <hr />
           <h2 className="font-semibold">Sound</h2>
-          <Pick beside label="Hear" value={String(s.hear)} onChange={(v) => set({ hear: +v as State['hear'] })} options={[['0', 'Both melodies'], ['1', 'Melody 1 only'], ['2', 'Melody 2 only']]} />
-          {([1, 2] as const).map((m) => <Pick beside key={m} label={`Melody ${m}`} value={s.sounds[m]} onChange={(v) => act.setSound(m, v as Instrument)} options={Object.entries(INSTRUMENTS).map(([k, i]) => [k, i.label])} />)}
-          <Pick beside label="Chords" value={s.chordSound} onChange={(v) => act.setChordSound(v as ChordSound)} options={[['pad', PAD.label], ...Object.entries(INSTRUMENTS).map(([k, i]): [string, string] => [k, i.label])]} />
+          {([1, 2] as const).map((m) => <Pick beside key={m} label={`Melody ${m}`} after={<Solo track={m} name={`melody ${m}`} on={s.solo.includes(m)} />} value={s.sounds[m]} onChange={(v) => act.setSound(m, v as Instrument)} options={Object.entries(INSTRUMENTS).map(([k, i]) => [k, i.label])} />)}
+          <Pick beside label="Chords" after={<Solo track="chords" name="the chords" on={s.solo.includes('chords')} />} value={s.chordSound} onChange={(v) => act.setChordSound(v as ChordSound)} options={[['pad', PAD.label], ...Object.entries(INSTRUMENTS).map(([k, i]): [string, string] => [k, i.label])]} />
           <Toggle label="Play the chords" checked={s.chordsOn} onChange={(chordsOn) => set({ chordsOn })} />
           <hr />
           <h2 className="font-semibold">Rules</h2>

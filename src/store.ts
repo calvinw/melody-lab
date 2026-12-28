@@ -7,6 +7,7 @@ import { BAR, buildChords, PPQ, PROGRESSIONS, toBlocks, type Chord, type Melody,
 
 export interface SongState { tonic: number; mode: Mode; progression: string; bars: 4 | 8; chords: (Chord | null)[]; notes: Note[] }
 export type Tool = 'draw' | 'paint' | 'erase' | 'select'
+export type Track = Melody | 'chords'
 export type LoopMode = 'all' | 'follow' | 'range' | 'off'
 export interface State {
   song: SongState
@@ -17,8 +18,8 @@ export interface State {
   chordsOn: boolean
   /** the melody new notes go to */
   melody: Melody
-  /** which melodies sound; 0 is both */
-  hear: 0 | Melody
+  /** what is soloed; with nothing soloed, everything sounds */
+  solo: Track[]
   sounds: Record<Melody, Instrument>
   chordSound: ChordSound
   /** the sidebar's width in pixels */
@@ -41,7 +42,7 @@ const firstSong: SongState = {
     [8, 1, 64], [9, 0.5, 67], [9.5, 0.5, 69], [10, 2, 67], [12, 1, 71], [13, 0.5, 67], [13.5, 0.5, 69], [14, 2, 71]] as const)
     .map(([s, l, key], id) => ({ id, start: s * PPQ, len: l * PPQ, key })),
 }
-export const SIDE = 270
+export const SIDE = 300, SIDE_MIN = 290
 const KEY = 'melody-lab-1'
 const saved = (): Partial<State> => {
   try {
@@ -50,7 +51,7 @@ const saved = (): Partial<State> => {
   } catch { return {} }
 }
 let state: State = {
-  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', chordsOn: true, melody: 1, hear: 0, sounds: { 1: 'epiano', 2: 'flute' }, chordSound: 'pad', side: SIDE,
+  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', chordsOn: true, melody: 1, solo: [], sounds: { 1: 'epiano', 2: 'flute' }, chordSound: 'pad', side: SIDE,
   loopMode: 'all', range: [0, BAR], tool: 'draw', lastLen: PPQ, ...saved(),
   selected: new Set(), playing: false, trace: false, message: '',
 }
@@ -114,6 +115,8 @@ export function redo() {
   goTo(step, 'Redone.')
 }
 
+/** Whether a track sounds. A solo wins over the switch that silences the chords. */
+export const audible = (track: Track, s: State = state) => (s.solo.length ? s.solo.includes(track) : track !== 'chords' || s.chordsOn)
 export const endOf = (s: SongState) => s.bars * BAR
 export const ruleSong = (s: SongState): Song => ({ tonic: s.tonic, mode: s.mode, blocks: toBlocks(s.chords) })
 /** Notes past the last bar wait out of sight, in case the song goes back to eight bars. */

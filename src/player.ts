@@ -2,7 +2,7 @@
 import { playNote, type ChordSound } from './instruments.ts'
 import { padKeys } from './midi.ts'
 import { BAR, chordAt, chordName, melodyOf, PPQ, toBlocks, type Chord, type Melody } from './rules/theory.ts'
-import { endOf, get, loopOf, placed, set } from './store.ts'
+import { audible, endOf, get, loopOf, placed, set } from './store.ts'
 
 const SLICE = PPQ / 8, AHEAD = 0.12, CHORD_LEVEL = 0.27
 let ac: AudioContext | null = null
@@ -71,7 +71,7 @@ export function toggle() {
 }
 function tick() {
   if (!run || !ac) return
-  const s = get(), blocks = toBlocks(s.song.chords), notes = placed(s).filter((n) => !s.hear || melodyOf(n) === s.hear), perTick = 60 / s.bpm / PPQ
+  const s = get(), blocks = toBlocks(s.song.chords), notes = placed(s).filter((n) => audible(melodyOf(n), s)), perTick = 60 / s.bpm / PPQ
   while (!run.end && run.time < ac.currentTime + AHEAD) {
     const loop = loopOf(s), last = loop ? loop[1] : endOf(s.song)
     let fresh = run.pos % BAR === 0
@@ -84,7 +84,7 @@ function tick() {
       run.end = run.time
       break
     }
-    const next = Math.min(run.pos + SLICE, last), chord = s.chordsOn ? chordAt(blocks, run.pos) : null
+    const next = Math.min(run.pos + SLICE, last), chord = audible('chords', s) ? chordAt(blocks, run.pos) : null
     const name = chord ? `${chordName(chord)} ${s.chordSound}` : ''
     if (fresh || name !== run.chord) {
       if (run.voice) {

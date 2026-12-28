@@ -4,7 +4,7 @@ import { chordProgram, INSTRUMENTS, type ChordSound, type Instrument } from '../
 import { midiFile } from '../midi.ts'
 import { randomMelody } from '../rules/generate.ts'
 import { BAR, buildChords, melodyOf, NAMES, PROGRESSIONS, type Chord, type Melody, type Mode } from '../rules/theory.ts'
-import { edit, endOf, get, holding, inside, loopOf, placed, ruleSong, set, workAt } from '../store.ts'
+import { audible, edit, endOf, get, holding, inside, loopOf, placed, ruleSong, set, workAt, type Track } from '../store.ts'
 import { around, copy, mark, setFree, settle, move, nextId, nudgePitch, paste, quantize, repeatAt, type Clip } from './ops.ts'
 
 let clipboard: Clip = []
@@ -93,9 +93,11 @@ export function setSound(melody: Melody, sound: Instrument) {
   set({ sounds: { ...get().sounds, [melody]: sound } })
   preview(placed().find((n) => melodyOf(n) === melody)?.key ?? 72, melody)
 }
+export const toggleSolo = (track: Track) =>
+  set({ solo: get().solo.includes(track) ? get().solo.filter((t) => t !== track) : [...get().solo, track] })
 export function setChordSound(chordSound: ChordSound) {
   set({ chordSound })
-  if (get().chordsOn) previewChord()
+  if (audible('chords')) previewChord()
 }
 export function quantizeStarts() {
   const { song, step } = get()

@@ -23,7 +23,8 @@ redo. Keys follow LYNX SHARE and FL Studio (the Shortcuts button lists them). Wo
 **Two melodies:** keys or buttons 1 and 2 choose which melody new notes go to, and move selected notes to it. Each has its
 own color, its own MIDI track, and its own instrument: electric piano, flute, clarinet, guitar, soft
 synth, super saw, synth pluck, acid, chip, glass bell, organ or strings. The chords
-have a warm pad or any of the same. Hear plays both or just one. Random melody fills only the current one.
+have a warm pad or any of the same. Solo buttons (S) pick what sounds: either melody, the
+chords, or any mix. Random melody fills only the current one.
 
 **Row colors:** bright red is the chord's root, dark red its other notes, grey the rest of the key, nearly black
 outside the key. Notes are colored by melody.
