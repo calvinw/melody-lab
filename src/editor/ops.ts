@@ -2,7 +2,7 @@
 // decide where it sounds, so a passing note can find its place once the note after it is drawn. Switching the snap off
 // settles the notes where they sound.
 import { applyRules, type Placed, type Rules, type Song } from '../rules/rules.ts'
-import { BAR, PPQ, type Melody, type Note } from '../rules/theory.ts'
+import { BAR, melodyOf, PPQ, type Melody, type Note } from '../rules/theory.ts'
 
 type Ids = ReadonlySet<number>
 const clampKey = (k: number) => Math.min(127, Math.max(0, k))
@@ -30,6 +30,17 @@ export function nudgePitch(notes: Note[], ids: Ids, dir: 1 | -1, song: Song, rul
       if (ids.has(n.id) && !found.has(n.id) && (n.key - now.get(n.id)!) * dir > 0) found.set(n.id, drawn.get(n.id)!)
   }
   return notes.map((n) => found.has(n.id) ? { ...n, key: found.get(n.id)! } : n)
+}
+
+/** Moves a whole melody up or down with its laid-down shape kept, and lets the rules fit it to the chords again. A step is
+ *  a semitone with the snap off. With it on, a semitone would leave most notes snapped where they were, so a step is four:
+ *  about one chord note, and three steps make an octave. Steps back give the same pitches again. Null when a note would
+ *  leave the rows `low` to `top`. Notes past `end` go along unseen. */
+export function translate(notes: Note[], melody: Melody, dir: 1 | -1, octave: boolean, song: Song, rules: Rules, end: number, low: number, top: number): Note[] | null {
+  const by = (octave ? 12 : rules.snap ? 4 : 1) * dir
+  const next = notes.map((n) => melodyOf(n) === melody ? { ...n, key: clampKey(n.key + by) } : n)
+  const heard = applyRules(next.filter((n) => n.start < end), song, rules).filter((n) => melodyOf(n) === melody)
+  return heard.some((n) => (dir > 0 ? n.key > top : n.key < low)) ? null : next
 }
 
 export const resize = (notes: Note[], ids: Ids, by: number, min: number, end: number): Note[] =>

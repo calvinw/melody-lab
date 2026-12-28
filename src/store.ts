@@ -39,6 +39,8 @@ export interface State {
   /** Snap was just switched on: outline where the notes were, until the next edit. */
   trace: boolean
   message: string
+  /** the lowest and highest pitch the piano roll should bring into view */
+  reveal: [number, number] | null
 }
 
 const firstSong: SongState = {
@@ -61,7 +63,7 @@ const saved = (): Partial<State> => {
 let state: State = {
   song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', melody: 1, showRoots: false, tab: 'settings', volume: VOLUME, sounds: { 1: 'epiano', 2: 'flute' }, chordSound: 'pad', side: SIDE,
   loopMode: 'all', range: [0, BAR], tool: 'draw', lastLen: PPQ, ...saved(),
-  on: { 1: true, 2: true, chords: true }, selected: new Set(), playing: false, trace: false, message: '',
+  on: { 1: true, 2: true, chords: true }, selected: new Set(), playing: false, trace: false, message: '', reveal: null,
 }
 /** Undo brings back the snap switch too, so undoing a snap shows the notes as they were laid down. */
 interface Step { song: SongState; snap: boolean }
@@ -78,7 +80,7 @@ export function set(change: Partial<State>) {
   listeners.forEach((l) => l())
 }
 function save() {
-  const { on: _o, selected: _s, playing: _p, trace: _t, message: _m, ...keep } = state
+  const { on: _o, selected: _s, playing: _p, trace: _t, message: _m, reveal: _r, ...keep } = state
   try { localStorage.setItem(KEY, JSON.stringify(keep)) } catch { /* private window: nothing is kept */ }
 }
 window.addEventListener('pagehide', save)

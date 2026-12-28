@@ -3,9 +3,9 @@ import { stop, preview, previewChord } from '../player.ts'
 import { chordProgram, INSTRUMENTS, type ChordSound, type Instrument } from '../instruments.ts'
 import { midiFile } from '../midi.ts'
 import { randomMelody } from '../rules/generate.ts'
-import { BAR, buildChords, melodyOf, NAMES, PROGRESSIONS, type Chord, type Melody, type Mode } from '../rules/theory.ts'
+import { BAR, buildChords, LOW, melodyOf, NAMES, PROGRESSIONS, TOP, type Chord, type Melody, type Mode } from '../rules/theory.ts'
 import { edit, endOf, get, holding, inside, loopOf, placed, ruleSong, set, workAt, type Track } from '../store.ts'
-import { around, copy, mark, setFree, settle, move, nextId, nudgePitch, paste, quantize, repeatAt, type Clip } from './ops.ts'
+import { around, copy, mark, setFree, settle, move, nextId, nudgePitch, paste, quantize, repeatAt, translate, type Clip } from './ops.ts'
 
 let clipboard: Clip = []
 const say = (message: string) => set({ message })
@@ -58,6 +58,18 @@ export function pitch(dir: 1 | -1, octave: boolean) {
   edit({ notes: [...(octave ? move(near, shown(), ids, 0, 12 * dir, endOf(song)) : nudgePitch(near, ids, dir, ruleSong(song), rules)), ...far] })
   const first = placed().find((n) => ids.has(n.id))
   if (first) preview(first.key, melodyOf(first))
+}
+/** Moves all of the current melody, whatever is selected. */
+export function moveMelody(dir: 1 | -1, octave: boolean) {
+  const { song, rules, melody } = get(), mine = () => placed().filter((n) => melodyOf(n) === melody)
+  if (holding()) return
+  if (!mine().length) return say(`Melody ${melody} has no notes yet.`)
+  const notes = translate(song.notes, melody, dir, octave, ruleSong(song), rules, endOf(song), LOW, TOP)
+  if (!notes) return say(`Melody ${melody} can't go ${octave ? 'an octave ' : ''}${dir > 0 ? 'higher' : 'lower'}: it would leave the piano roll.`)
+  edit({ notes })
+  const keys = mine().map((n) => n.key)
+  set({ reveal: [Math.min(...keys), Math.max(...keys)] })
+  preview(keys[0], melody)
 }
 /** On: the notes go to the chords, with outlines where they were. Off: they stay where they are. Either is one undo step. */
 export function setSnap(snap: boolean) {

@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { applyRules, DEFAULT_RULES } from '../rules/rules.ts'
 import { BAR, PPQ, toBlocks } from '../rules/theory.ts'
 import { midiFile } from '../midi.ts'
-import { around, copy, mark, move, nudgePitch, paste, repeatAt, resize, settle } from './ops.ts'
+import { around, copy, mark, move, nudgePitch, paste, repeatAt, resize, settle, translate } from './ops.ts'
 
 const song = { tonic: 0, mode: 'major' as const, blocks: toBlocks([{ root: 0, type: '' }]) }
 const n = (id: number, start: number, len: number, key: number) => ({ id, start: start * PPQ, len: len * PPQ, key })
@@ -67,4 +67,17 @@ it('gives melody 2 its own MIDI track', () => {
   expect(s.split('MTrk').length - 1).toBe(4)
   expect(s).toContain('Melody 2\x00\xc2\x49')
   expect(s).toContain('Chords\x00\xc1\x59')
+})
+it('moves a whole melody, and back again, without touching the other one', () => {
+  const notes = [n(0, 0, 0.5, 60), n(1, 0.5, 0.5, 62), n(2, 1, 1, 64), n(3, 2, 1, 66), { ...n(4, 3, 1, 55), melody: 2 as const }]
+  const go = (list: typeof notes, dir: 1 | -1, octave: boolean, rules = DEFAULT_RULES) => translate(list, 1, dir, octave, song, rules, BAR, 40, 91) as typeof notes
+  const heard = (list: typeof notes) => applyRules(list, song, DEFAULT_RULES).map((x) => x.key)
+  expect(go(notes, 1, true).map((x) => x.key)).toEqual([72, 74, 76, 78, 55])
+  expect(go(notes, 1, false, { ...DEFAULT_RULES, snap: false }).map((x) => x.key)).toEqual([61, 63, 65, 67, 55])
+  // with the snap on, three steps are an octave, and steps back give the same pitches
+  const up = go(notes, 1, false), octave = go(go(up, 1, false), 1, false)
+  expect(heard(up)).toEqual([64, 65, 67, 72, 55])
+  expect(octave).toEqual(go(notes, 1, true))
+  expect(go(go(go(octave, -1, false), -1, false), -1, false)).toEqual(notes)
+  expect(translate(notes, 1, -1, true, song, DEFAULT_RULES, BAR, 50, 91)).toBeNull()
 })

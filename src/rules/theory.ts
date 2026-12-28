@@ -30,6 +30,8 @@ export const SCALES: Record<Mode, number[]> = { major: [0, 2, 4, 5, 7, 9, 11], m
 
 export const pc = (n: number) => ((n % 12) + 12) % 12
 export const noteName = (key: number) => NAMES[pc(key)]
+/** The piano roll's lowest and highest rows. */
+export const LOW = 40, TOP = 91
 /** FL Studio and LYNX SHARE count octaves so that middle C (60) is C5. */
 export const keyLabel = (key: number) => NAMES[pc(key)] + Math.floor(key / 12)
 export const chordName = (c: Chord) => NAMES[c.root] + c.type

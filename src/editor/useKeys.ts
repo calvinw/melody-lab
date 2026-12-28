@@ -13,7 +13,10 @@ export function useKeys() {
       const onSlider = at.closest('[role=slider]') !== null
       const run = (f: () => void) => { e.preventDefault(); e.stopPropagation(); f() }
       if (e.code === 'Space' && !cmd && !e.altKey) return run(() => { if (!e.repeat) toggle() })
-      if (e.altKey) return
+      if (e.altKey) {
+        if (!cmd && !onSlider && (k === 'ArrowUp' || k === 'ArrowDown')) run(() => act.moveMelody(k === 'ArrowUp' ? 1 : -1, e.shiftKey))
+        return
+      }
       if (cmd && e.shiftKey) return k === 'z' ? run(redo) : undefined
       if (cmd) {
         const on: Record<string, () => void> = {

@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointer, type ReactNode } from 'react'
 import { position, preview } from '../player.ts'
 import { applyRules } from '../rules/rules.ts'
-import { BAR, chordNotes, inChord, keyLabel, melodyOf, noteName, pc, PPQ, scaleOver, type Chord, type Mode, type Note } from '../rules/theory.ts'
+import { BAR, chordNotes, inChord, keyLabel, LOW, melodyOf, noteName, pc, PPQ, scaleOver, TOP, type Chord, type Mode, type Note } from '../rules/theory.ts'
 import { endOf, get, hold, holding, live, loopOf, placed, release, ruleSong, set, useStore, workAt, type State } from '../store.ts'
 import { chordColor, LINES, NOTES, ROWS } from './colors.ts'
 import { ChordPicker } from './ChordPicker.tsx'
@@ -9,7 +9,7 @@ import { toggleFree } from './actions.ts'
 import { move, nextId, paste, resize } from './ops.ts'
 
 const ROW = 18, KEYS = 54, LANE = 34, RULER = 26
-const TOP = 91, LOW = 40, HEIGHT = (TOP - LOW + 1) * ROW
+const HEIGHT = (TOP - LOW + 1) * ROW
 const black = (k: number) => [1, 3, 6, 8, 10].includes(pc(k))
 const yOf = (k: number) => (TOP - k) * ROW
 
@@ -66,6 +66,14 @@ export function PianoRoll() {
     el.scrollTop = yOf(mid) + LANE + RULER - el.clientHeight / 2 + ROW
     return () => watch.disconnect()
   }, [])
+  // a melody moved as a whole stays in view
+  useEffect(() => {
+    if (!s.reveal) return
+    const el = scroller.current!, view = el.clientHeight - LANE - RULER, top = yOf(s.reveal[1]), bottom = yOf(s.reveal[0]) + ROW
+    if (bottom - top > view) el.scrollTop = (top + bottom - view) / 2
+    else if (top < el.scrollTop) el.scrollTop = top - ROW
+    else if (bottom > el.scrollTop + view) el.scrollTop = bottom - view + ROW
+  }, [s.reveal])
   useEffect(() => {
     if (!s.playing) return
     let frame = 0

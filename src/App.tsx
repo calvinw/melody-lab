@@ -1,5 +1,5 @@
 import { useId, type CSSProperties, type ReactNode } from 'react'
-import { Brush, Download, Eraser, Keyboard, Magnet, Pencil, Play, Redo2, Shuffle, Square, SquareDashedMousePointer, Trash2, Undo2, Unlink } from 'lucide-react'
+import { ArrowDown, ArrowUp, Brush, ChevronsDown, ChevronsUp, Download, Eraser, Keyboard, Magnet, Pencil, Play, Redo2, Shuffle, Square, SquareDashedMousePointer, Trash2, Undo2, Unlink } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -20,13 +20,18 @@ import { toggle } from './player.ts'
 import type { Feel } from './rules/generate.ts'
 import { explain } from './rules/explain.ts'
 import type { Rules } from './rules/rules.ts'
-import { BAR, PPQ, type Melody } from './rules/theory.ts'
+import { BAR, melodyOf, PPQ, type Melody } from './rules/theory.ts'
 import { canRedo, canUndo, endOf, loopOf, placed, redo, ruleSong, set, undo, useStore, type LoopMode, type State, type Tab, type Tool, type Track } from './store.ts'
 
 const cmd = /Mac|iP(hone|ad)/.test(navigator.userAgent) ? '⌘' : 'Ctrl+'
+const alt = cmd === '⌘' ? '⌥' : 'Alt '
 const TOOLS: [Tool, string, string, ReactNode][] = [
   ['draw', 'Draw', 'P', <Pencil key="i" />], ['paint', 'Paint', 'B', <Brush key="i" />],
   ['select', 'Select', 'E', <SquareDashedMousePointer key="i" />], ['erase', 'Delete', 'D', <Eraser key="i" />],
+]
+const MOVES: [1 | -1, boolean, string, string, ReactNode][] = [
+  [-1, true, 'Down an octave', `${alt}Shift ↓`, <ChevronsDown key="i" />], [-1, false, 'Down a step', `${alt}↓`, <ArrowDown key="i" />],
+  [1, false, 'Up a step', `${alt}↑`, <ArrowUp key="i" />], [1, true, 'Up an octave', `${alt}Shift ↑`, <ChevronsUp key="i" />],
 ]
 const STEPS: [string, string][] = [[String(PPQ), '1 beat'], [String(PPQ / 2), '1/2 beat'], [String(PPQ / 3), '1/3 beat'], [String(PPQ / 4), '1/4 beat'], [String(PPQ / 8), '1/8 beat']]
 const KEYS: [string, string][] = [
@@ -35,7 +40,7 @@ const KEYS: [string, string][] = [
   ['Right-click', 'Delete (drag to delete several)'], [`${cmd} drag`, 'Select with a box'], [`${cmd} Shift click`, 'Add or remove one note'],
   ['Shift drag a note', 'Drag a copy'], ['Hold Option / Alt', 'Ignore the grid while dragging'], [`${cmd}A  ${cmd}D`, 'Select all, select none'],
   [`${cmd}C  ${cmd}X  ${cmd}V`, 'Copy, cut, paste'], [`${cmd}B`, 'Repeat right after'], ['Delete', 'Delete the selected notes'],
-  ['Shift ↑ ↓', 'Next pitch up or down'], [`${cmd} ↑ ↓`, 'Up or down an octave'], ['Shift ← →', 'Move by one grid step'], ['Shift Q', 'Move note starts to the grid'],
+  ['Shift ↑ ↓', 'Next pitch up or down'], [`${cmd} ↑ ↓`, 'Up or down an octave'], [`${alt}↑ ↓`, 'Move the whole melody up or down: about one chord note, or a semitone with Snap to chords off'], [`${alt}Shift ↑ ↓`, 'Move the whole melody an octave'], ['Shift ← →', 'Move by one grid step'], ['Shift Q', 'Move note starts to the grid'],
   ['Drag across the bar numbers', 'Loop that stretch; drag either end to change it'], ['Click a bar number', 'Loop that bar; click again for the whole song'],
   [`${cmd} Enter`, 'Loop around the selected notes'], ['Space', 'Play or stop'], [`${cmd}Z  ${cmd}Shift Z`, 'Undo, redo'], ['1  2', 'Draw in melody 1 or 2; selected notes move to it'], ['P  B  E  D', 'Draw, Paint, Select, Delete tools'],
 ]
@@ -107,6 +112,12 @@ export default function App() {
           <ToggleGroup type="single" variant="outline" spacing={0} value={String(s.melody)} aria-labelledby="melody" onValueChange={(v) => act.chooseMelody((+v || s.melody) as Melody)}>
             {([1, 2] as const).map((m) => <ToggleGroupItem key={m} value={String(m)} aria-label={`Melody ${m}`} title={`Draw in melody ${m}, or give it the selected notes (${m})`} className="gap-1.5 data-[state=on]:bg-foreground data-[state=on]:text-background"><span className="size-3 rounded-sm" style={{ background: NOTES[m] }} />{m}</ToggleGroupItem>)}
           </ToggleGroup>
+        </div>
+        <div className="grid gap-1">
+          <span id="move" className="text-xs text-muted-foreground">Move melody {s.melody}</span>
+          <div className="flex gap-1" role="group" aria-labelledby="move">
+            {MOVES.map(([dir, octave, name, key, icon]) => <Button key={name} variant="secondary" size="icon" aria-label={name} title={`${name} (${key})`} disabled={!notes.some((n) => melodyOf(n) === s.melody)} onClick={() => act.moveMelody(dir, octave)}>{icon}</Button>)}
+          </div>
         </div>
         <Pick label="Random feel" className="w-26" value={s.feel} onChange={(v) => set({ feel: v as Feel })} options={[['calm', 'Calm'], ['medium', 'Medium'], ['busy', 'Busy']]} />
         <Button variant="secondary" onClick={act.randomise}><Shuffle />{`Random melody ${s.melody}`}{some && `, bar${to - from > 1 ? `s ${from + 1}–${to}` : ` ${from + 1}`}`}</Button>
