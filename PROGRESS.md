@@ -20,14 +20,19 @@ loop, drag either end to change it, or click a bar to loop it.
 **Editing:** draw, paint, select and delete tools; move, lengthen, copy, paste, repeat, octave and pitch steps, undo and
 redo. Keys follow LYNX SHARE and FL Studio (the Shortcuts button lists them). Work is kept in the browser.
 
+**Two melodies:** keys or buttons 1 and 2 choose which melody new notes go to, and move selected notes to it. Each has its
+own color and sound, and its own MIDI track. Hear plays both or just one. Random melody fills only the current one.
+
 **Row colors:** bright red is the chord's root, dark red its other notes, grey the rest of the key, nearly black
-outside the key. Notes are all one color.
+outside the key. Notes are colored by melody.
 
 **Rules:**
 - Snap to chords: a note goes to the nearest chord note where it starts; a tie goes down. Notes that start together keep
   apart.
 - Passing and neighbor notes may stay off the chord when they are quick (up to 1/2 beat unless changed), off the beat,
   on their own, and move by step from the note before and to the note after.
+- Passing and neighbor notes are judged within each melody. When both melodies start together on the same chord note,
+  melody 1 keeps it and melody 2 takes the nearest other one.
 - A free note is outside the rules. Shift-click draws one; double-click or F frees a note or snaps it again.
 
 **Random melody:** random notes of the key, in calm, medium or busy rhythms. It does not aim for the chords, so the snap

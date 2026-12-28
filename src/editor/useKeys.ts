@@ -32,7 +32,7 @@ export function useKeys() {
       }
       const on: Record<string, () => void> = {
         p: () => set({ tool: 'draw' }), b: () => set({ tool: 'paint' }), d: () => set({ tool: 'erase' }), e: () => set({ tool: 'select' }),
-        f: () => act.toggleFree(),
+        f: () => act.toggleFree(), 1: () => act.chooseMelody(1), 2: () => act.chooseMelody(2),
         Delete: act.removeNotes, Backspace: act.removeNotes,
       }
       if (on[k]) run(() => on[k]())

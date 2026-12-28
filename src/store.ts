@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react'
 import { applyRules, DEFAULT_RULES, type Placed, type Rules, type Song } from './rules/rules.ts'
 import type { Feel } from './rules/generate.ts'
-import { BAR, buildChords, PPQ, PROGRESSIONS, toBlocks, type Chord, type Mode, type Note } from './rules/theory.ts'
+import { BAR, buildChords, PPQ, PROGRESSIONS, toBlocks, type Chord, type Melody, type Mode, type Note } from './rules/theory.ts'
 
 export interface SongState { tonic: number; mode: Mode; progression: string; bars: 4 | 8; chords: (Chord | null)[]; notes: Note[] }
 export type Tool = 'draw' | 'paint' | 'erase' | 'select'
@@ -14,6 +14,10 @@ export interface State {
   step: number
   feel: Feel
   chordsOn: boolean
+  /** the melody new notes go to */
+  melody: Melody
+  /** which melodies sound; 0 is both */
+  hear: 0 | Melody
   loopMode: LoopMode
   range: [number, number]
   tool: Tool
@@ -40,7 +44,7 @@ const saved = (): Partial<State> => {
   } catch { return {} }
 }
 let state: State = {
-  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', chordsOn: true,
+  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', chordsOn: true, melody: 1, hear: 0,
   loopMode: 'all', range: [0, BAR], tool: 'draw', lastLen: PPQ, ...saved(),
   selected: new Set(), playing: false, trace: false, message: '',
 }

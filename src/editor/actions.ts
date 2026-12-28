@@ -2,9 +2,9 @@
 import { stop, preview } from '../player.ts'
 import { midiFile } from '../midi.ts'
 import { randomMelody } from '../rules/generate.ts'
-import { BAR, buildChords, NAMES, PROGRESSIONS, type Chord, type Mode } from '../rules/theory.ts'
+import { BAR, buildChords, melodyOf, NAMES, PROGRESSIONS, type Chord, type Melody, type Mode } from '../rules/theory.ts'
 import { edit, endOf, get, holding, inside, loopOf, placed, ruleSong, set, workAt } from '../store.ts'
-import { around, copy, setFree, settle, move, nextId, nudgePitch, paste, quantize, repeatAt, type Clip } from './ops.ts'
+import { around, copy, mark, setFree, settle, move, nextId, nudgePitch, paste, quantize, repeatAt, type Clip } from './ops.ts'
 
 let clipboard: Clip = []
 const say = (message: string) => set({ message })
@@ -56,7 +56,7 @@ export function pitch(dir: 1 | -1, octave: boolean) {
   const near = inside(song), far = song.notes.filter((n) => !near.includes(n))
   edit({ notes: [...(octave ? move(near, shown(), ids, 0, 12 * dir, endOf(song)) : nudgePitch(near, ids, dir, ruleSong(song), rules)), ...far] })
   const first = placed().find((n) => ids.has(n.id))
-  if (first) preview(first.key)
+  if (first) preview(first.key, melodyOf(first))
 }
 /** On: the notes go to the chords, with outlines where they were. Off: they stay where they are. Either is one undo step. */
 export function setSnap(snap: boolean) {
@@ -76,6 +76,17 @@ export function toggleFree(ids: ReadonlySet<number> = get().selected) {
   const free = !mine.every((n) => n.free)
   edit({ notes: setFree(song.notes, shown(), ids, free) }, { message: free ? `${count(mine.length)} free: drag anywhere.` : `${count(mine.length)} following the rules again.` })
 }
+/** New notes go to this melody, and so do the selected ones. */
+export function chooseMelody(melody: Melody) {
+  const { song, selected } = get()
+  if (holding()) return
+  const mine = song.notes.filter((n) => selected.has(n.id) && melodyOf(n) !== melody)
+  if (!mine.length) return set({ melody, message: '' })
+  const before = shown()
+  edit({ notes: mark(song.notes, selected, melody) }, { melody })
+  const moved = placed().filter((n) => before.get(n.id) !== n.key).length
+  say(`${count(mine.length)} now in melody ${melody}.${moved ? ` ${count(moved)} changed pitch, because each melody has its own passing notes.` : ''}`)
+}
 export function quantizeStarts() {
   const { song, step } = get()
   edit({ notes: quantize(song.notes, chosen(), step, endOf(song)) }, { message: 'Note starts moved to the grid.' })
@@ -89,13 +100,13 @@ export function randomBars(): [number, number] {
   const s = get(), loop = loopOf(s) ?? [0, endOf(s.song)]
   return [Math.floor(loop[0] / BAR), Math.ceil(loop[1] / BAR)]
 }
-/** Any notes of the key. With the snap on they land snapped, with outlines where they were. */
+/** Any notes of the key, for the current melody; the other one stays. With the snap on they land snapped, with outlines where they were. */
 export function randomise() {
-  const { song, feel, rules } = get(), [from, to] = randomBars()
+  const { song, feel, rules, melody } = get(), [from, to] = randomBars()
   // the notes that stay are settled first, so only the new ones get an outline
-  const kept = settle(song.notes, shown()).filter((n) => n.start < from * BAR || n.start >= to * BAR)
+  const kept = settle(song.notes, shown()).filter((n) => melodyOf(n) !== melody || n.start < from * BAR || n.start >= to * BAR)
   let id = nextId(song.notes)
-  edit({ notes: [...kept, ...randomMelody(ruleSong(song), from, to, feel).map((n) => ({ ...n, id: id++ }))] }, { selected: new Set(), trace: rules.snap })
+  edit({ notes: [...kept, ...randomMelody(ruleSong(song), from, to, feel).map((n) => ({ ...n, id: id++, melody: melody === 1 ? undefined : melody }))] }, { selected: new Set(), trace: rules.snap })
   if (rules.snap) sayMoved()
 }
 export const clear = () => edit({ notes: [] }, { selected: new Set(), message: 'Cleared. Undo brings it back.' })
@@ -141,6 +152,6 @@ export function download() {
   a.download = `melody ${NAMES[s.song.tonic].replace('♯', ' sharp')} ${s.song.mode}.mid`
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 5000)
-  say('Saved a MIDI file with the melody and the chords as they sound now.')
+  say('Saved a MIDI file with the notes and the chords, each on its own track.')
 }
 export { stop }

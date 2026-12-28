@@ -3,7 +3,16 @@
 Nothing here is built yet. What works now is in [PROGRESS.md](PROGRESS.md). Everything stays rules, not AI, so the good
 parts can move to the LYNX SHARE fork.
 
-## 1. Motif panel (suggested first)
+## 1. More for melody 1 and melody 2
+
+Marking notes for two melodies is built (see [PROGRESS.md](PROGRESS.md)). Ideas to add:
+
+- Fade and lock the melody that isn't current.
+- Split by height: where two notes sound together, the upper goes to melody 1 and the lower to melody 2.
+- Melody 2 made from melody 1: a third below, or filling the gaps where melody 1 rests.
+- Melodies 3 and 4.
+
+## 2. Motif panel
 
 Write one good bar, then reuse it over the other chords without copying and pasting:
 
@@ -46,7 +55,7 @@ stays in the key, as here, and *real* when every interval stays exact. Reworking
 New ending and Same rhythm, new notes come first: they should give the most for the least work. Snap can tidy the
 result of any of them.
 
-## 2. Better copy and paste
+## 3. Better copy and paste
 
 Still useful for small edits. Pasting with snap on already fits the notes to the new chords. To add:
 
@@ -54,16 +63,6 @@ Still useful for small edits. Pasting with snap on already fits the notes to the
 - Keep the notes' place in the bar when pasting at a picked bar (a rest at the start is lost today).
 - Outlines after a paste, showing the original tune.
 - Separate progressions for bars 1–4 and 5–8.
-
-## 3. Several melodies, by color
-
-- Four colors, chosen with buttons or keys 1–4. With notes selected, the key moves them to that melody, so you can lay
-  down a lot of notes first and sort them afterwards.
-- Passing and neighbor notes judged within each melody.
-- Mute, solo and a different sound for each; a focus option that fades and locks the others.
-- Random melody fills only the current color. One MIDI track per melody.
-
-Later, rules between melodies: melody 2 follows a third below melody 1, or fills the gaps when melody 1 rests.
 
 ## 4. Progressions
 
@@ -91,5 +90,3 @@ smooth. The motif is moved into each new key.
 
 - Which should a motif use unless told otherwise? Suggested: Follow the chord.
 - Should a copy start from the notes as seen (suggested) or from where they were first clicked?
-- When two melodies land on the same pitch together, should one move (suggested: melody 1 keeps its note) or may they
-  double?

@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { applyRules, DEFAULT_RULES } from '../rules/rules.ts'
 import { BAR, PPQ, toBlocks } from '../rules/theory.ts'
 import { midiFile } from '../midi.ts'
-import { around, copy, move, nudgePitch, paste, repeatAt, resize, settle } from './ops.ts'
+import { around, copy, mark, move, nudgePitch, paste, repeatAt, resize, settle } from './ops.ts'
 
 const song = { tonic: 0, mode: 'major' as const, blocks: toBlocks([{ root: 0, type: '' }]) }
 const n = (id: number, start: number, len: number, key: number) => ({ id, start: start * PPQ, len: len * PPQ, key })
@@ -48,4 +48,22 @@ it('settles notes where they sound, and snapping them again moves nothing', () =
   const settled = settle(notes, new Map(placed.map((x) => [x.id, x.key])))
   expect(settled.map((x) => x.key)).toEqual([60, 62, 64, 67])
   expect(applyRules(settled, song, DEFAULT_RULES).map((x) => x.key)).toEqual([60, 62, 64, 67])
+})
+it('marks notes for a melody, and copies stay in it', () => {
+  // a long note under a run stops the passing note, until it is a melody of its own
+  const notes = [n(0, 0, 0.5, 60), n(1, 0.5, 0.5, 62), n(2, 1, 1, 64), n(3, 0.5, 2, 55)]
+  const keys = (list: typeof notes) => applyRules(list, song, DEFAULT_RULES).sort((a, b) => a.id - b.id).map((x) => x.key)
+  expect(keys(notes)).toEqual([60, 60, 64, 55])
+  const marked = mark(notes, new Set([3]), 2)
+  expect(keys(marked)).toEqual([60, 62, 64, 55])
+  const clip = copy(applyRules(marked, song, DEFAULT_RULES), new Set([3]))
+  expect(paste(marked, clip, 0, BAR).notes.at(-1)!.melody).toBe(2)
+  expect(mark(marked, new Set([3]), 1)).toEqual(notes)
+})
+it('gives melody 2 its own MIDI track', () => {
+  const f = midiFile([n(0, 0, 1, 60), { ...n(1, 0, 1, 55), melody: 2 }], song.blocks, 120, BAR)
+  const s = String.fromCharCode(...f)
+  expect(f[11]).toBe(4)
+  expect(s.split('MTrk').length - 1).toBe(4)
+  expect(s).toContain('Melody 2')
 })

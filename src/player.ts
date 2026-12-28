@@ -1,6 +1,6 @@
 // Plays the melody and chords with Web Audio. It reads the song a moment ahead of the sound, so edits are heard at once.
 import { padKeys } from './midi.ts'
-import { BAR, chordAt, chordName, PPQ, toBlocks } from './rules/theory.ts'
+import { BAR, chordAt, chordName, melodyOf, PPQ, toBlocks, type Melody } from './rules/theory.ts'
 import { endOf, get, loopOf, placed, set } from './store.ts'
 
 const SLICE = PPQ / 8, AHEAD = 0.12
@@ -25,11 +25,12 @@ function tone(key: number, at: number, long: number, gain: number, type: Oscilla
   osc.start(at)
   osc.stop(stop + 0.02)
 }
+const SOUND: Record<Melody, [gain: number, type: OscillatorType]> = { 1: [0.2, 'triangle'], 2: [0.06, 'square'] }
 /** One short note, to hear a pitch while drawing. */
-export function preview(key: number) {
+export function preview(key: number, melody: Melody = get().melody) {
   if (run) return
   const c = context()
-  tone(key, c.currentTime + 0.005, 0.22, 0.2, 'triangle', false, c.destination)
+  tone(key, c.currentTime + 0.005, 0.22, ...SOUND[melody], false, c.destination)
 }
 export function stop() {
   if (!run) return
@@ -51,7 +52,7 @@ export function toggle() {
 }
 function tick() {
   if (!run || !ac) return
-  const s = get(), blocks = toBlocks(s.song.chords), notes = placed(s), perTick = 60 / s.bpm / PPQ
+  const s = get(), blocks = toBlocks(s.song.chords), notes = placed(s).filter((n) => !s.hear || melodyOf(n) === s.hear), perTick = 60 / s.bpm / PPQ
   while (!run.end && run.time < ac.currentTime + AHEAD) {
     const loop = loopOf(s), last = loop ? loop[1] : endOf(s.song)
     let fresh = run.pos % BAR === 0
@@ -79,7 +80,7 @@ function tick() {
     }
     for (const n of notes)
       if (n.start >= run.pos && n.start < next)
-        tone(n.key, run.time + (n.start - run.pos) * perTick, Math.min(n.len, last - n.start) * perTick, 0.2, 'triangle', false, run.out)
+        tone(n.key, run.time + (n.start - run.pos) * perTick, Math.min(n.len, last - n.start) * perTick, ...SOUND[melodyOf(n)], false, run.out)
     run.heard.push([run.time, run.pos, perTick])
     if (run.heard.length > 40) run.heard.shift()
     run.time += (next - run.pos) * perTick

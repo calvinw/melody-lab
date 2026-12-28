@@ -15,5 +15,11 @@
   { "name": "snap off leaves the drawing alone", "chords": ["C"], "rules": { "snap": false }, "notes": [[0, 1, 61]], "keys": [61], "why": ["drawn"] },
   { "name": "a gap of a beat breaks the step", "chords": ["C"], "notes": [[0, 1, 60], [2.5, 0.5, 62], [3, 1, 64]], "keys": [60, 60, 64], "why": ["chord", "snapped", "chord"] },
   { "name": "a free note stays where it was put", "chords": ["C"], "free": [0], "notes": [[0, 1, 61], [1, 1, 61]], "keys": [61, 60], "why": ["free", "snapped"] },
-  { "name": "a quick note may step away from a free one", "chords": ["C"], "free": [0], "notes": [[0, 0.5, 63], [0.5, 0.5, 65], [1, 1, 67]], "keys": [63, 65, 67], "why": ["free", "passing", "chord"] }
+  { "name": "a quick note may step away from a free one", "chords": ["C"], "free": [0], "notes": [[0, 0.5, 63], [0.5, 0.5, 65], [1, 1, 67]], "keys": [63, 65, 67], "why": ["free", "passing", "chord"] },
+  { "name": "a run in melody 1 over a held note in melody 2", "chords": ["C"], "melody2": [3], "notes": [[0, 0.5, 60], [0.5, 0.5, 62], [1, 1, 64], [0.5, 2, 55]], "keys": [60, 62, 64, 55], "why": ["chord", "passing", "chord", "chord"] },
+  { "name": "the same notes in one melody: the run breaks", "chords": ["C"], "notes": [[0, 0.5, 60], [0.5, 0.5, 62], [1, 1, 64], [0.5, 2, 55]], "keys": [60, 60, 64, 55], "why": ["chord", "snapped", "chord", "chord"] },
+  { "name": "both melodies pass at once", "chords": ["C"], "melody2": [3, 4, 5], "notes": [[0, 0.5, 72], [0.5, 0.5, 74], [1, 1, 76], [0, 0.5, 64], [0.5, 0.5, 65], [1, 1, 67]], "keys": [72, 74, 76, 64, 65, 67], "why": ["chord", "passing", "chord", "chord", "passing", "chord"] },
+  { "name": "together on one chord note, melody 2 takes the nearest other", "chords": ["C"], "melody2": [0], "notes": [[0, 1, 64], [0, 1, 64]], "keys": [67, 64], "why": ["apart", "chord"] },
+  { "name": "melody 2 gives way downwards when that is nearer", "chords": ["C"], "melody2": [1], "notes": [[0, 1, 67], [0, 1, 66]], "keys": [67, 64], "why": ["chord", "apart"] },
+  { "name": "a free note of melody 2 may double melody 1", "chords": ["C"], "melody2": [1], "free": [1], "notes": [[0, 1, 64], [0, 1, 64]], "keys": [64, 64], "why": ["chord", "free"] }
 ]

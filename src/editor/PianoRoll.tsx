@@ -1,9 +1,9 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointer } from 'react'
 import { position, preview } from '../player.ts'
 import { applyRules } from '../rules/rules.ts'
-import { BAR, inChord, keyLabel, noteName, pc, PPQ, scaleOver, type Chord, type Mode, type Note } from '../rules/theory.ts'
+import { BAR, inChord, keyLabel, melodyOf, noteName, pc, PPQ, scaleOver, type Chord, type Mode, type Note } from '../rules/theory.ts'
 import { endOf, get, hold, holding, live, loopOf, placed, release, ruleSong, set, useStore, workAt, type State } from '../store.ts'
-import { NOTE, ROWS } from './colors.ts'
+import { NOTES, ROWS } from './colors.ts'
 import { ChordPicker } from './ChordPicker.tsx'
 import { toggleFree } from './actions.ts'
 import { move, nextId, paste, resize } from './ops.ts'
@@ -12,6 +12,11 @@ const ROW = 18, KEYS = 54, LANE = 34, RULER = 26
 const TOP = 91, LOW = 40, HEIGHT = (TOP - LOW + 1) * ROW
 const black = (k: number) => [1, 3, 6, 8, 10].includes(pc(k))
 const yOf = (k: number) => (TOP - k) * ROW
+
+/** The current melody last, so it is drawn on top and picked first. */
+const stacked = (s: State = get()) => [...placed(s)].sort((a, b) => +(melodyOf(a) === s.melody) - +(melodyOf(b) === s.melody))
+/** What a new note needs to belong to the current melody. */
+const mine = () => (get().melody === 1 ? {} : { melody: get().melody })
 
 /** Each bar's rows: red for the chord (brighter for its root), grey for the rest of the key, nearly black outside it. */
 const Grid = memo(function Grid({ width, end, step, chords, tonic, mode, lit }: { width: number; end: number; step: number; chords: (Chord | null)[]; tonic: number; mode: Mode; lit: boolean }) {
@@ -44,7 +49,7 @@ export function PianoRoll() {
   const [room, setRoom] = useState(900)
   const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
   const pressed = useRef<(number | null)[]>([]) // the notes under the last two presses, for the double click
-  const { song } = s, end = endOf(song), notes = placed(s), loop = loopOf(s)
+  const { song } = s, end = endOf(song), notes = stacked(s), loop = loopOf(s)
   const width = Math.max(song.bars * 130, room - KEYS)
   const x = (t: number) => (t / end) * width
 
@@ -88,7 +93,7 @@ export function PianoRoll() {
     return { px, py, tick: Math.max(0, Math.min(end - 1, (px / width) * end)), row: Math.max(LOW, Math.min(TOP, TOP - Math.floor(py / ROW))) }
   }
   const noteAt = (px: number, py: number) => {
-    const n = [...placed()].reverse().find((o) => px >= x(o.start) && px < x(o.start + o.len) && py >= yOf(o.key) && py < yOf(o.key) + ROW)
+    const n = stacked().reverse().find((o) => px >= x(o.start) && px < x(o.start + o.len) && py >= yOf(o.key) && py < yOf(o.key) + ROW)
     return n ? { n, edge: x(n.start + n.len) - px < Math.min(9, x(n.len) / 3) } : null
   }
   const floor = (t: number) => Math.floor(t / get().step) * get().step
@@ -102,9 +107,9 @@ export function PianoRoll() {
       const start = c * lastLen
       if (g.painted.has(start)) continue
       g.painted.add(start)
-      const now = get().song, note = { id: nextId(now.notes), start, len: Math.min(lastLen, end - start), key: row }
+      const now = get().song, note = { id: nextId(now.notes), start, len: Math.min(lastLen, end - start), key: row, ...mine() }
       const lands = applyRules([note], ruleSong(now), rules)[0].key
-      if (placed().some((n) => n.key === lands && n.start < start + note.len && n.start + n.len > start)) continue
+      if (placed().some((n) => melodyOf(n) === get().melody && n.key === lands && n.start < start + note.len && n.start + n.len > start)) continue
       live([...now.notes, note], workAt(start))
       const n = placed().find((o) => o.id === note.id)
       if (n) preview(n.key)
@@ -147,7 +152,7 @@ export function PianoRoll() {
         return
       }
       set({ ...pick, message: '' })
-      preview(hit.n.key)
+      preview(hit.n.key, melodyOf(hit.n))
       gesture.current = { kind: 'move', notes: st.song.notes, ids, shown: shown(), tick: at.tick, row: at.row, heard: hit.n.key, armed: !e.shiftKey }
       return
     }
@@ -158,7 +163,7 @@ export function PianoRoll() {
       return paintAt(g, at.tick, at.row)
     }
     const start = e.altKey ? Math.round(at.tick) : floor(at.tick), id = nextId(st.song.notes)
-    const next = [...st.song.notes, { id, start, len: Math.min(st.lastLen, end - start), key: at.row, free: e.shiftKey }]
+    const next = [...st.song.notes, { id, start, len: Math.min(st.lastLen, end - start), key: at.row, free: e.shiftKey, ...mine() }]
     live(next, { selected: new Set(), ...workAt(start) })
     const key = placed().find((n) => n.id === id)!.key
     preview(key)
@@ -196,7 +201,7 @@ export function PianoRoll() {
       const next = e.shiftKey && g.armed ? moved.map((n) => (g.ids.has(n.id) && !n.free ? { ...n, key: at.row === g.row ? g.shown.get(n.id)! : n.key, free: true } : n)) : moved
       live(next, workAt(next.find((n) => g.ids.has(n.id))!.start))
       const now = placed().find((n) => g.ids.has(n.id))
-      if (now && now.key !== g.heard) { g.heard = now.key; preview(now.key) }
+      if (now && now.key !== g.heard) { g.heard = now.key; preview(now.key, melodyOf(now)) }
     } else {
       if (!g.moved && Math.hypot(at.px - g.x, at.py - g.y) < 4) return
       g.moved = true
@@ -299,8 +304,8 @@ export function PianoRoll() {
               {notes.map((n) => {
                 const on = s.selected.has(n.id), w = Math.max(4, x(n.len) - 1.5)
                 return (
-                  <g key={n.id} data-note={n.id} data-key={n.key} data-why={n.why}>
-                    <rect x={x(n.start) + 1} y={yOf(n.key) + 1} width={w} height={ROW - 2} rx={3} fill={NOTE} stroke={on ? '#fff' : '#141519'} strokeWidth={on ? 2 : 1} />
+                  <g key={n.id} data-note={n.id} data-key={n.key} data-why={n.why} data-melody={melodyOf(n)}>
+                    <rect x={x(n.start) + 1} y={yOf(n.key) + 1} width={w} height={ROW - 2} rx={3} fill={NOTES[melodyOf(n)]} stroke={on ? '#fff' : '#141519'} strokeWidth={on ? 2 : 1} />
                     {n.why === 'free' && <circle cx={x(n.start) + w - 5} cy={yOf(n.key) + ROW / 2} r={2.5} fill="#141519" pointerEvents="none" />}
                     {w > 24 && <text x={x(n.start) + 6} y={yOf(n.key) + 13} fontSize={11} fontWeight={600} fill="#141519" pointerEvents="none">{noteName(n.key)}</text>}
                   </g>

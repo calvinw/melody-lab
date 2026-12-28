@@ -14,7 +14,7 @@ describe('shared cases', () => {
   for (const c of cases)
     it(c.name, () => {
       const song = { tonic: 0, mode: 'major' as Mode, blocks: toBlocks(c.chords.map(parse)) }
-      const notes = c.notes.map(([s, l, key], id) => ({ id, start: s * PPQ, len: l * PPQ, key, free: c.free?.includes(id) }))
+      const notes = c.notes.map(([s, l, key], id) => ({ id, start: s * PPQ, len: l * PPQ, key, free: c.free?.includes(id), melody: c.melody2?.includes(id) ? 2 as const : undefined }))
       const out = applyRules(notes, song, { ...DEFAULT_RULES, ...c.rules }).sort((a, b) => a.id - b.id)
       expect(out.map((n) => n.key)).toEqual(c.keys)
       expect(out.map((n) => n.why)).toEqual(c.why)

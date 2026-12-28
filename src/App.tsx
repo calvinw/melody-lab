@@ -7,7 +7,7 @@ import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import * as act from './editor/actions.ts'
-import { NOTE, ROWS } from './editor/colors.ts'
+import { NOTES, ROWS } from './editor/colors.ts'
 import { KeyPicker } from './editor/KeyPicker.tsx'
 import { PianoRoll } from './editor/PianoRoll.tsx'
 import { Pick } from './editor/Pick.tsx'
@@ -16,7 +16,7 @@ import { toggle } from './player.ts'
 import type { Feel } from './rules/generate.ts'
 import { explain } from './rules/explain.ts'
 import type { Rules } from './rules/rules.ts'
-import { BAR, PPQ } from './rules/theory.ts'
+import { BAR, PPQ, type Melody } from './rules/theory.ts'
 import { canRedo, canUndo, endOf, loopOf, placed, redo, ruleSong, set, undo, useStore, type LoopMode, type State, type Tool } from './store.ts'
 
 const cmd = /Mac|iP(hone|ad)/.test(navigator.userAgent) ? '⌘' : 'Ctrl+'
@@ -33,7 +33,7 @@ const KEYS: [string, string][] = [
   [`${cmd}C  ${cmd}X  ${cmd}V`, 'Copy, cut, paste'], [`${cmd}B`, 'Repeat right after'], ['Delete', 'Delete the selected notes'],
   ['Shift ↑ ↓', 'Next pitch up or down'], [`${cmd} ↑ ↓`, 'Up or down an octave'], ['Shift ← →', 'Move by one grid step'], ['Shift Q', 'Move note starts to the grid'],
   ['Drag across the bar numbers', 'Loop that stretch; drag either end to change it'], ['Click a bar number', 'Loop that bar; click again for the whole song'],
-  [`${cmd} Enter`, 'Loop around the selected notes'], ['Space', 'Play or stop'], [`${cmd}Z  ${cmd}Shift Z`, 'Undo, redo'], ['P  B  E  D', 'Draw, Paint, Select, Delete tools'],
+  [`${cmd} Enter`, 'Loop around the selected notes'], ['Space', 'Play or stop'], [`${cmd}Z  ${cmd}Shift Z`, 'Undo, redo'], ['1  2', 'Draw in melody 1 or 2; selected notes move to it'], ['P  B  E  D', 'Draw, Paint, Select, Delete tools'],
 ]
 
 function Toggle({ label, note, checked, disabled, onChange }: { label: string; note?: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
@@ -95,11 +95,18 @@ export default function App() {
         <ToggleGroup type="single" variant="outline" spacing={0} value={s.tool} onValueChange={(v) => v && set({ tool: v as Tool })} aria-label="Tool">
           {TOOLS.map(([t, name, key, icon]) => <ToggleGroupItem key={t} value={t} title={`${name} (${key})`} className="gap-1.5 data-[state=on]:bg-foreground data-[state=on]:text-background">{icon}{name}</ToggleGroupItem>)}
         </ToggleGroup>
+        <div className="grid gap-1">
+          <span id="melody" className="text-xs text-muted-foreground">Melody</span>
+          <ToggleGroup type="single" variant="outline" spacing={0} value={String(s.melody)} aria-labelledby="melody" onValueChange={(v) => act.chooseMelody((+v || s.melody) as Melody)}>
+            {([1, 2] as const).map((m) => <ToggleGroupItem key={m} value={String(m)} aria-label={`Melody ${m}`} title={`Draw in melody ${m}, or give it the selected notes (${m})`} className="gap-1.5 data-[state=on]:bg-foreground data-[state=on]:text-background"><span className="size-3 rounded-sm" style={{ background: NOTES[m] }} />{m}</ToggleGroupItem>)}
+          </ToggleGroup>
+        </div>
+        <Pick label="Hear" className="w-30" value={String(s.hear)} onChange={(v) => set({ hear: +v as State['hear'] })} options={[['0', 'Both'], ['1', 'Melody 1'], ['2', 'Melody 2']]} />
         <Pick label="Grid" className="w-26" value={String(s.step)} onChange={(v) => set({ step: +v })} options={STEPS} />
         <Pick label="Loop" className="w-40" value={s.loopMode} onChange={(v) => set({ loopMode: v as LoopMode, ...(v === 'follow' ? { range: [0, endOf(song)] as [number, number] } : {}) })}
           options={[['all', `All ${song.bars} bars`], ['follow', "Bar I'm editing"], ['range', 'Picked on ruler'], ['off', 'Off']]} />
         <Pick label="Random feel" className="w-26" value={s.feel} onChange={(v) => set({ feel: v as Feel })} options={[['calm', 'Calm'], ['medium', 'Medium'], ['busy', 'Busy']]} />
-        <Button variant="secondary" onClick={act.randomise}><Shuffle />{some ? `Random in bar${to - from > 1 ? `s ${from + 1}–${to}` : ` ${from + 1}`}` : 'Random melody'}</Button>
+        <Button variant="secondary" onClick={act.randomise}><Shuffle />{`Random melody ${s.melody}`}{some && `, bar${to - from > 1 ? `s ${from + 1}–${to}` : ` ${from + 1}`}`}</Button>
         <div className="ml-auto flex gap-2">
           <Button variant="secondary" size="icon" aria-label="Undo" title={`Undo (${cmd}Z)`} disabled={!canUndo()} onClick={undo}><Undo2 /></Button>
           <Button variant="secondary" size="icon" aria-label="Redo" title={`Redo (${cmd}Shift Z)`} disabled={!canRedo()} onClick={redo}><Redo2 /></Button>
@@ -120,7 +127,7 @@ export default function App() {
             <li className="flex items-center gap-2"><span className="h-3 w-6 rounded-sm bg-[#3e2227]" />Row: other chord notes</li>
             <li className="flex items-center gap-2"><span className="h-3 w-6 rounded-sm border border-white/15" style={{ background: ROWS.key }} />Row: in the key</li>
             <li className="flex items-center gap-2"><span className="h-3 w-6 rounded-sm border border-white/15" style={{ background: ROWS.outside }} />Row: outside the key</li>
-            <li className="flex items-center gap-2"><span className="flex h-3 w-6 items-center justify-end rounded-sm pr-0.5" style={{ background: NOTE }}><span className="size-1.5 rounded-full bg-[#141519]" /></span>Dot: a free note, outside the rules</li>
+            <li className="flex items-center gap-2"><span className="flex h-3 w-6 items-center justify-end rounded-sm pr-0.5" style={{ background: NOTES[1] }}><span className="size-1.5 rounded-full bg-[#141519]" /></span>Dot: a free note, outside the rules</li>
           </ul>
           <hr />
           <Toggle label="Play the chords" checked={s.chordsOn} onChange={(chordsOn) => set({ chordsOn })} />

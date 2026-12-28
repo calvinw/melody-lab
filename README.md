@@ -35,6 +35,8 @@ Times there are in beats and every case is in C major. In the code, times are ti
    together keep apart. This is the rule in LYNX SHARE's `ChordSnap.h`.
 2. **Passing and neighbor notes.** A note may stay off the chord, in the key, when it is quick, starts off the beat, and
    moves by step from the note before and to the note after.
+3. **Two melodies.** Each is a line of its own for rule 2. Where both start together on the same chord note, melody 1 keeps
+   it and melody 2 goes to the nearest other one.
 
 A **free** note is outside the rules and stays where it was put.
 

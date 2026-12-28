@@ -8,7 +8,10 @@ export type ChordType = '' | 'm' | '7' | 'm7' | 'maj7' | 'dim' | 'sus4' | 'sus2'
 export interface Chord { root: number; type: ChordType }
 export interface ChordBlock { start: number; len: number; chord: Chord }
 /** A `free` note is outside the rules: it stays exactly where it was put. */
-export interface Note { id: number; start: number; len: number; key: number; free?: boolean }
+export type Melody = 1 | 2
+/** `melody` is left out for melody 1. */
+export interface Note { id: number; start: number; len: number; key: number; free?: boolean; melody?: Melody }
+export const melodyOf = (n: { melody?: Melody }): Melody => n.melody ?? 1
 
 export const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
 export const CHORD_TYPES: Record<ChordType, { tones: number[]; label: string }> = {

@@ -2,7 +2,7 @@
 // decide where it sounds, so a passing note can find its place once the note after it is drawn. Switching the snap off
 // settles the notes where they sound.
 import { applyRules, type Placed, type Rules, type Song } from '../rules/rules.ts'
-import { BAR, PPQ, type Note } from '../rules/theory.ts'
+import { BAR, PPQ, type Melody, type Note } from '../rules/theory.ts'
 
 type Ids = ReadonlySet<number>
 const clampKey = (k: number) => Math.min(127, Math.max(0, k))
@@ -51,8 +51,12 @@ export const settle = (notes: Note[], shown: Map<number, number>): Note[] =>
 export const setFree = (notes: Note[], shown: Map<number, number>, ids: Ids, free: boolean): Note[] =>
   notes.map((n) => ids.has(n.id) ? { ...n, key: shown.get(n.id) ?? n.key, free } : n)
 
+/** Gives notes to a melody. */
+export const mark = (notes: Note[], ids: Ids, melody: Melody): Note[] =>
+  notes.map((n) => ids.has(n.id) ? { ...n, melody: melody === 1 ? undefined : melody } : n)
+
 export const copy = (shown: Placed[], ids: Ids): Clip =>
-  shown.filter((n) => !ids.size || ids.has(n.id)).map(({ start, len, drawn, free }) => ({ start, len, key: drawn, free }))
+  shown.filter((n) => !ids.size || ids.has(n.id)).map(({ start, len, drawn, free, melody }) => ({ start, len, key: drawn, free, melody }))
 
 /** Adds copies so that the first starts at `at`; what falls past the end is left out. */
 export function paste(notes: Note[], clip: Clip, at: number, end: number): { notes: Note[]; ids: Set<number> } {
