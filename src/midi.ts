@@ -22,7 +22,7 @@ function track(name: string, notes: { start: number; len: number; key: number }[
   }
   return chunk([...d, ...vlq(Math.max(0, end - at)), 255, 47, 0])
 }
-export function midiFile(notes: Note[], blocks: ChordBlock[], bpm: number, end: number, programs?: Record<Melody, number>): Uint8Array<ArrayBuffer> {
+export function midiFile(notes: Note[], blocks: ChordBlock[], bpm: number, end: number, programs?: Record<Melody | 'chords', number>): Uint8Array<ArrayBuffer> {
   const us = Math.round(6e7 / bpm)
   const head = [0, 255, 81, 3, (us >> 16) & 255, (us >> 8) & 255, us & 255, 0, 255, 88, 4, 4, 2, 24, 8, ...vlq(end), 255, 47, 0]
   const pads = blocks.flatMap((b) => padKeys(b.chord).map((key) => ({ start: b.start, len: b.len, key })))
@@ -30,7 +30,7 @@ export function midiFile(notes: Note[], blocks: ChordBlock[], bpm: number, end: 
   const tracks = [
     track(two.length ? 'Melody 1' : 'Melody', one, 0, 100, end, programs?.[1]),
     ...(two.length ? [track('Melody 2', two, 2, 100, end, programs?.[2])] : []),
-    track('Chords', pads, 1, 70, end),
+    track('Chords', pads, 1, 70, end, programs?.chords),
   ]
   return new Uint8Array([...text('MThd'), 0, 0, 0, 6, 0, 1, 0, tracks.length + 1, PPQ >> 8, PPQ & 255, ...chunk(head), ...tracks.flat()])
 }

@@ -1,10 +1,10 @@
 // Plays the melody and chords with Web Audio. It reads the song a moment ahead of the sound, so edits are heard at once.
-import { playNote } from './instruments.ts'
+import { playNote, type ChordSound } from './instruments.ts'
 import { padKeys } from './midi.ts'
-import { BAR, chordAt, chordName, melodyOf, PPQ, toBlocks, type Melody } from './rules/theory.ts'
+import { BAR, chordAt, chordName, melodyOf, PPQ, toBlocks, type Chord, type Melody } from './rules/theory.ts'
 import { endOf, get, loopOf, placed, set } from './store.ts'
 
-const SLICE = PPQ / 8, AHEAD = 0.12
+const SLICE = PPQ / 8, AHEAD = 0.12, CHORD_LEVEL = 0.27
 let ac: AudioContext | null = null
 let run: { out: GainNode; pad: BiquadFilterNode; timer: number; pos: number; time: number; chord: string; voice: GainNode | null; heard: [number, number, number][]; end: number } | null = null
 
@@ -13,7 +13,7 @@ function context() {
   void ac.resume()
   return ac
 }
-/** One note of the chords. */
+/** One note of the pad. */
 function padNote(key: number, at: number, long: number, to: AudioNode) {
   const c = ac!, osc = c.createOscillator(), env = c.createGain()
   const gain = 0.06, rise = 0.04, stop = at + Math.max(long, 0.06)
@@ -26,6 +26,27 @@ function padNote(key: number, at: number, long: number, to: AudioNode) {
   osc.connect(env).connect(to)
   osc.start(at)
   osc.stop(stop + 0.02)
+}
+function playChord(chord: Chord, sound: ChordSound, at: number, long: number, to: AudioNode) {
+  for (const key of padKeys(chord)) {
+    if (sound === 'pad') padNote(key, at, long, to)
+    else playNote(ac!, sound, key, at, long, to, CHORD_LEVEL)
+  }
+}
+/** What takes the pad's edge off. */
+function softener(c: AudioContext, to: AudioNode) {
+  const low = c.createBiquadFilter()
+  low.type = 'lowpass'
+  low.frequency.value = 1000
+  low.connect(to)
+  return low
+}
+/** A chord for a moment, to hear its sound while the song is stopped. */
+export function previewChord() {
+  const { song, chordSound } = get(), chord = song.chords.find((c) => c)
+  if (run || !chord) return
+  const c = context()
+  playChord(chord, chordSound, c.currentTime + 0.005, 0.9, chordSound === 'pad' ? softener(c, c.destination) : c.destination)
 }
 /** One short note, to hear a pitch while drawing. */
 export function preview(key: number, melody: Melody = get().melody) {
@@ -42,10 +63,7 @@ export function stop() {
 }
 export function toggle() {
   if (run) return stop()
-  const c = context(), out = c.createGain(), pad = c.createBiquadFilter()
-  pad.type = 'lowpass'
-  pad.frequency.value = 1000
-  pad.connect(out)
+  const c = context(), out = c.createGain(), pad = softener(c, out)
   out.connect(c.destination)
   run = { out, pad, timer: window.setInterval(tick, 25), pos: loopOf()?.[0] ?? 0, time: c.currentTime + 0.08, chord: '?', voice: null, heard: [], end: 0 }
   set({ playing: true })
@@ -67,17 +85,17 @@ function tick() {
       break
     }
     const next = Math.min(run.pos + SLICE, last), chord = s.chordsOn ? chordAt(blocks, run.pos) : null
-    const name = chord ? chordName(chord) : ''
+    const name = chord ? `${chordName(chord)} ${s.chordSound}` : ''
     if (fresh || name !== run.chord) {
       if (run.voice) {
         run.voice.gain.setValueAtTime(1, run.time)
         run.voice.gain.linearRampToValueAtTime(0, run.time + 0.04)
       }
       run.voice = ac.createGain()
-      run.voice.connect(run.pad)
+      run.voice.connect(s.chordSound === 'pad' ? run.pad : run.out)
       run.chord = name
       const until = Math.min((Math.floor(run.pos / BAR) + 1) * BAR, last)
-      if (chord) for (const key of padKeys(chord)) padNote(key, run.time, (until - run.pos) * perTick, run.voice)
+      if (chord) playChord(chord, s.chordSound, run.time, (until - run.pos) * perTick, run.voice)
     }
     for (const n of notes)
       if (n.start >= run.pos && n.start < next)

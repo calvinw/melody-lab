@@ -1,5 +1,7 @@
 // The sounds a melody can have, made with Web Audio so there is nothing to download.
-export type Instrument = 'epiano' | 'flute' | 'clarinet' | 'guitar' | 'synth' | 'supersaw' | 'pluck' | 'acid' | 'chip' | 'glass'
+export type Instrument = 'epiano' | 'flute' | 'clarinet' | 'guitar' | 'synth' | 'supersaw' | 'pluck' | 'acid' | 'chip' | 'glass' | 'organ' | 'strings'
+/** The chords can also have the pad, which player.ts makes. */
+export type ChordSound = Instrument | 'pad'
 interface Sound {
   label: string
   /** General MIDI program, counted from 0 */
@@ -35,10 +37,16 @@ export const INSTRUMENTS: Record<Instrument, Sound> = {
   acid: { label: 'Acid', program: 87, gain: 0.12, rise: 0.004, fall: 0.3, hold: 0.7, fade: 0.02, wave: SAW, dull: [10, 2, 0.13], ring: 14 },
   chip: { label: 'Chip', program: 80, gain: 0.17, rise: 0.002, fall: 0.15, hold: 0.7, fade: 0.008, wave: PULSE },
   glass: { label: 'Glass bell', program: 98, gain: 0.22, rise: 0.002, fall: 0.5, hold: 0, fade: 0.12, wave: [1], bell: [3.5, 0.5, 0.3] },
+  organ: { label: 'Organ', program: 16, gain: 0.1, rise: 0.006, fall: 0.2, hold: 1, fade: 0.015, wave: [1, 0.8, 0.5, 0.4, 0, 0.2, 0, 0.25] },
+  strings: { label: 'Strings', program: 48, gain: 0.08, rise: 0.09, fall: 0.3, hold: 0.9, fade: 0.09, wave: SAW, dull: [4, 5, 0.3], spread: [-9, 0, 8], vibrato: 6 },
 }
 
-export function playNote(c: BaseAudioContext, name: Instrument, key: number, at: number, long: number, to: AudioNode) {
-  const s = INSTRUMENTS[name], hz = 440 * 2 ** ((key - 69) / 12)
+export const PAD = { label: 'Warm pad', program: 89 }
+export const chordProgram = (s: ChordSound) => (s === 'pad' ? PAD : INSTRUMENTS[s]).program
+
+/** `level` turns one note of a chord down, so that together they stay under the melody. */
+export function playNote(c: BaseAudioContext, name: Instrument, key: number, at: number, long: number, to: AudioNode, level = 1) {
+  const s = INSTRUMENTS[name], full = s.gain * level, hz = 440 * 2 ** ((key - 69) / 12)
   const stop = at + Math.max(long, 0.06), done = stop + s.fade * 7
   const env = c.createGain(), wave = c.createPeriodicWave(new Float32Array(s.wave.length + 1), new Float32Array([0, ...s.wave]), { disableNormalization: true })
   const oscs = (s.spread ?? [0]).map((cents) => {
@@ -49,8 +57,8 @@ export function playNote(c: BaseAudioContext, name: Instrument, key: number, at:
     return o
   })
   env.gain.setValueAtTime(0, at)
-  env.gain.linearRampToValueAtTime(s.gain, at + s.rise)
-  env.gain.setTargetAtTime(s.gain * s.hold, at + s.rise, s.fall)
+  env.gain.linearRampToValueAtTime(full, at + s.rise)
+  env.gain.setTargetAtTime(full * s.hold, at + s.rise, s.fall)
   env.gain.setTargetAtTime(0, stop, s.fade)
   const run = (o: OscillatorNode) => { o.start(at); o.stop(done) }
   if (s.bell) {

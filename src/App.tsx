@@ -12,7 +12,7 @@ import { KeyPicker } from './editor/KeyPicker.tsx'
 import { PianoRoll } from './editor/PianoRoll.tsx'
 import { Pick } from './editor/Pick.tsx'
 import { useKeys } from './editor/useKeys.ts'
-import { INSTRUMENTS, type Instrument } from './instruments.ts'
+import { INSTRUMENTS, PAD, type ChordSound, type Instrument } from './instruments.ts'
 import { toggle } from './player.ts'
 import type { Feel } from './rules/generate.ts'
 import { explain } from './rules/explain.ts'
@@ -133,6 +133,7 @@ export default function App() {
           <hr />
           {([1, 2] as const).map((m) => <Pick key={m} label={`Melody ${m} sound`} value={s.sounds[m]} onChange={(v) => act.setSound(m, v as Instrument)} options={Object.entries(INSTRUMENTS).map(([k, i]) => [k, i.label])} />)}
           <Toggle label="Play the chords" checked={s.chordsOn} onChange={(chordsOn) => set({ chordsOn })} />
+          <Pick label="Chord sound" value={s.chordSound} onChange={(v) => act.setChordSound(v as ChordSound)} options={[['pad', PAD.label], ...Object.entries(INSTRUMENTS).map(([k, i]): [string, string] => [k, i.label])]} />
           <hr />
           <Button variant="secondary" disabled={!s.selected.size || !rules.snap} onClick={() => act.toggleFree()}>{allFree ? <Magnet /> : <Unlink />}{allFree ? 'Snap selected notes again' : 'Free selected notes'}</Button>
           <p className="text-sm" data-testid="why">{one ? explain(one, notes, ruleSong(song).blocks) : `Select one note (${cmd} click) to see why it is where it is.`}</p>

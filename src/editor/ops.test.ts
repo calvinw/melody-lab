@@ -61,9 +61,10 @@ it('marks notes for a melody, and copies stay in it', () => {
   expect(mark(marked, new Set([3]), 1)).toEqual(notes)
 })
 it('gives melody 2 its own MIDI track', () => {
-  const f = midiFile([n(0, 0, 1, 60), { ...n(1, 0, 1, 55), melody: 2 }], song.blocks, 120, BAR, { 1: 4, 2: 73 })
+  const f = midiFile([n(0, 0, 1, 60), { ...n(1, 0, 1, 55), melody: 2 }], song.blocks, 120, BAR, { 1: 4, 2: 73, chords: 89 })
   const s = String.fromCharCode(...f)
   expect(f[11]).toBe(4)
   expect(s.split('MTrk').length - 1).toBe(4)
   expect(s).toContain('Melody 2\x00\xc2\x49')
+  expect(s).toContain('Chords\x00\xc1\x59')
 })
