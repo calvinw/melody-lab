@@ -8,6 +8,7 @@ import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import * as act from './editor/actions.ts'
 import { NOTE, ROWS } from './editor/colors.ts'
+import { KeyPicker } from './editor/KeyPicker.tsx'
 import { PianoRoll } from './editor/PianoRoll.tsx'
 import { Pick } from './editor/Pick.tsx'
 import { useKeys } from './editor/useKeys.ts'
@@ -15,7 +16,7 @@ import { toggle } from './player.ts'
 import type { Feel } from './rules/generate.ts'
 import { explain } from './rules/explain.ts'
 import type { Rules } from './rules/rules.ts'
-import { BAR, NAMES, PPQ, PROGRESSIONS, type Mode } from './rules/theory.ts'
+import { BAR, PPQ } from './rules/theory.ts'
 import { canRedo, canUndo, endOf, loopOf, placed, redo, ruleSong, set, undo, useStore, type LoopMode, type State, type Tool } from './store.ts'
 
 const cmd = /Mac|iP(hone|ad)/.test(navigator.userAgent) ? '⌘' : 'Ctrl+'
@@ -31,6 +32,7 @@ const KEYS: [string, string][] = [
   ['Shift drag a note', 'Drag a copy'], ['Hold Option / Alt', 'Ignore the grid while dragging'], [`${cmd}A  ${cmd}D`, 'Select all, select none'],
   [`${cmd}C  ${cmd}X  ${cmd}V`, 'Copy, cut, paste'], [`${cmd}B`, 'Repeat right after'], ['Delete', 'Delete the selected notes'],
   ['Shift ↑ ↓', 'Next pitch up or down'], [`${cmd} ↑ ↓`, 'Up or down an octave'], ['Shift ← →', 'Move by one grid step'], ['Shift Q', 'Move note starts to the grid'],
+  ['Drag across the bar numbers', 'Loop that stretch; drag either end to change it'], ['Click a bar number', 'Loop that bar; click again for the whole song'],
   [`${cmd} Enter`, 'Loop around the selected notes'], ['Space', 'Play or stop'], [`${cmd}Z  ${cmd}Shift Z`, 'Undo, redo'], ['P  B  E  D', 'Draw, Paint, Select, Delete tools'],
 ]
 
@@ -63,15 +65,12 @@ export default function App() {
   const steps = notes.filter((n) => n.why === 'passing' || n.why === 'neighbor').length
   const [from, to] = act.randomBars(), some = to - from < song.bars
   const allFree = s.selected.size > 0 && notes.filter((n) => s.selected.has(n.id)).every((n) => n.free)
-  const progressions = PROGRESSIONS[song.mode].filter((p) => p.steps.length <= song.bars).map((p) => [p.id, p.label] as const)
 
   return (
     <div className="flex min-h-dvh flex-col gap-3 p-3 lg:h-dvh">
       <header className="flex flex-wrap items-end gap-x-3 gap-y-2">
         <h1 className="mr-2 self-center text-xl font-bold">Melody Lab</h1>
-        <Pick label="Key" className="w-20" value={String(song.tonic)} onChange={(v) => act.setTonic(+v)} options={NAMES.map((n, i) => [String(i), n])} />
-        <Pick label="Mode" className="w-24" value={song.mode} onChange={(v) => act.setMode(v as Mode)} options={[['minor', 'Minor'], ['major', 'Major']]} />
-        <Pick label="Progression" className="w-72" value={song.progression} onChange={act.setProgression} options={song.progression === 'custom' ? [...progressions, ['custom', 'My chords']] : progressions} />
+        <KeyPicker />
         <Pick label="Length" className="w-24" value={String(song.bars)} onChange={(v) => act.setBars(+v as 4 | 8)} options={[['4', '4 bars'], ['8', '8 bars']]} />
         <div className="grid w-44 gap-1">
           <div className="flex justify-between text-xs text-muted-foreground"><span id="tempo">Tempo</span><span className="tabular-nums">{s.bpm} BPM</span></div>

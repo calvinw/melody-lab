@@ -2,7 +2,7 @@ import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent a
 import { position, preview } from '../player.ts'
 import { applyRules } from '../rules/rules.ts'
 import { BAR, inChord, keyLabel, noteName, pc, PPQ, scaleOver, type Chord, type Mode, type Note } from '../rules/theory.ts'
-import { endOf, get, hold, holding, live, loopOf, placed, release, ruleSong, set, useStore, workAt } from '../store.ts'
+import { endOf, get, hold, holding, live, loopOf, placed, release, ruleSong, set, useStore, workAt, type State } from '../store.ts'
 import { NOTE, ROWS } from './colors.ts'
 import { ChordPicker } from './ChordPicker.tsx'
 import { toggleFree } from './actions.ts'
@@ -222,37 +222,53 @@ export function PianoRoll() {
     release(e.type !== 'pointercancel')
   }
 
-  // the bar numbers: click a bar to loop it (again for the whole song), drag to loop some beats
-  const sweep = useRef<{ from: number; moved: boolean; was: string } | null>(null)
-  const beat = (e: RPointer<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect()
-    return Math.max(0, Math.min(end / PPQ - 0.01, ((e.clientX - r.left) / width) * (end / PPQ)))
+  const part = loop && (loop[0] > 0 || loop[1] < end) ? loop : null
+
+  // the bar numbers: drag across them for a new loop, drag either end to change it, click a bar to loop it (again for
+  // the whole song). Nothing changes until the mouse moves or lets go.
+  const sweep = useRef<{ x: number; anchor: number; edge: boolean; moved: boolean; was: Pick<State, 'loopMode' | 'range'> } | null>(null)
+  const along = (e: RPointer<HTMLDivElement>) => e.clientX - e.currentTarget.getBoundingClientRect().left
+  const beatAt = (px: number) => Math.max(0, Math.min(end, Math.round(((px / width) * end) / PPQ) * PPQ))
+  /** The loop's end under the mouse: 0 for the left one, 1 for the right one. */
+  const edgeAt = (px: number) => {
+    if (!part) return null
+    const [l, r] = part.map((t) => Math.abs(px - x(t)))
+    return Math.min(l, r) > 9 ? null : l < r ? 0 : 1
   }
   const ruler = {
     onPointerDown(e: RPointer<HTMLDivElement>) {
       if (e.button !== 0) return
       e.currentTarget.setPointerCapture(e.pointerId)
-      const b = beat(e), bar = Math.floor(b / 4) * BAR
-      sweep.current = { from: b, moved: false, was: get().loopMode === 'range' ? get().range.join() : '' }
-      set({ loopMode: 'range', range: [bar, bar + BAR], message: '' })
+      const px = along(e), edge = edgeAt(px), { loopMode, range } = get()
+      sweep.current = { x: px, anchor: edge === null ? beatAt(px) : part![1 - edge], edge: edge !== null, moved: false, was: { loopMode, range } }
     },
     onPointerMove(e: RPointer<HTMLDivElement>) {
-      const w = sweep.current
-      if (!w) return
-      const b = beat(e)
-      if (!w.moved && Math.abs(b - w.from) < 0.35) return
+      const w = sweep.current, px = along(e)
+      if (!w) {
+        e.currentTarget.style.cursor = edgeAt(px) === null ? 'pointer' : 'ew-resize'
+        return
+      }
+      if (!w.moved && Math.abs(px - w.x) < 4) return
       w.moved = true
-      const a = Math.floor(Math.min(w.from, b)), z = Math.ceil(Math.max(w.from, b))
-      set({ range: [a * PPQ, Math.max(a + 1, z) * PPQ] })
+      e.currentTarget.style.cursor = 'ew-resize'
+      let to = beatAt(px)
+      // never shorter than a beat
+      if (to === w.anchor) to += (px < x(w.anchor) && to > 0) || to === end ? -PPQ : PPQ
+      set({ loopMode: 'range', range: [Math.min(w.anchor, to), Math.max(w.anchor, to)], message: '' })
     },
     onPointerUp() {
       const w = sweep.current
       sweep.current = null
-      if (w && !w.moved && w.was === get().range.join()) set({ loopMode: 'all' })
+      if (!w || w.moved || w.edge) return
+      const bar = Math.min(song.bars - 1, Math.floor(((w.x / width) * end) / BAR)) * BAR
+      const same = w.was.loopMode === 'range' && w.was.range[0] === bar && w.was.range[1] === bar + BAR
+      set({ ...(same ? { loopMode: 'all' } : { loopMode: 'range', range: [bar, bar + BAR] }), message: '' })
+    },
+    onPointerCancel() {
+      if (sweep.current) set(sweep.current.was)
+      sweep.current = null
     },
   }
-
-  const part = loop && (loop[0] > 0 || loop[1] < end) ? loop : null
 
   return (
     <div ref={scroller} className="relative h-full overflow-auto rounded-lg border border-white/10 bg-[#141519] select-none" data-testid="scroller">
@@ -263,9 +279,9 @@ export function PianoRoll() {
             <div className="relative" style={{ height: LANE }}>
               {song.chords.map((c, i) => <ChordPicker key={i} bar={i} chord={c} left={x(i * BAR)} width={x(BAR)} />)}
             </div>
-            <div {...ruler} className="relative cursor-pointer touch-none border-b border-[#4a4e59] bg-[#101114]" style={{ height: RULER }} data-testid="ruler" title="Click a bar to loop it, or drag across some beats">
-              {part && <div className="absolute inset-y-0 border-x-3 border-foreground bg-foreground/20" style={{ left: x(part[0]), width: x(part[1] - part[0]) }} />}
-              {song.chords.map((_, i) => <span key={i} className="pointer-events-none absolute top-1 pl-1.5 text-xs text-[#c3c7d0]" style={{ left: x(i * BAR) }}>Bar {i + 1}</span>)}
+            <div {...ruler} className="relative cursor-pointer touch-none border-b border-[#4a4e59] bg-[#101114]" style={{ height: RULER }} data-testid="ruler" title="Drag to loop a stretch, drag its ends to change it, or click a bar">
+              {part && <div data-testid="stretch" className="absolute inset-y-0 rounded-sm border-x-6 border-foreground bg-foreground/20" style={{ left: x(part[0]), width: x(part[1] - part[0]) }} />}
+              {song.chords.map((_, i) => <span key={i} className="pointer-events-none absolute top-1 pl-2.5 text-xs text-[#c3c7d0]" style={{ left: x(i * BAR) }}>Bar {i + 1}</span>)}
             </div>
           </div>
         </div>
