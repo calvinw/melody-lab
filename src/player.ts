@@ -1,18 +1,22 @@
 // Plays the melody and chords with Web Audio. It reads the song a moment ahead of the sound, so edits are heard at once.
-import { playNote, type ChordSound } from './instruments.ts'
+import { limiter, playNote, type ChordSound } from './instruments.ts'
 import { padKeys } from './midi.ts'
 import { BAR, chordAt, chordName, melodyOf, PPQ, toBlocks, type Chord, type Melody } from './rules/theory.ts'
 import { endOf, get, loopOf, placed, set, type Track } from './store.ts'
 
-const SLICE = PPQ / 8, AHEAD = 0.12, CHORD_LEVEL = 0.27
-let ac: AudioContext | null = null
+const SLICE = PPQ / 8, AHEAD = 0.12, CHORD_LEVEL = 0.27, CHORD_BOOST = 2.4, PAD_TONE = 1600
+let ac: AudioContext | null = null, speakers: AudioNode | null = null
 /** What a knob does to the sound: gentler at the bottom than a straight line. */
-const loud = (track: Track) => get().volume[track] ** 1.5
+const loud = (track: Track) => get().volume[track] ** 1.5 * (track === 'chords' ? CHORD_BOOST : 1)
 const TRACKS: Track[] = [1, 2, 'chords']
 let run: { out: GainNode; tracks: Record<Track, GainNode>; pad: BiquadFilterNode; timer: number; pos: number; time: number; chord: string; voice: GainNode | null; heard: [number, number, number][]; end: number } | null = null
 
 function context() {
-  ac ??= new AudioContext()
+  if (!ac) {
+    ac = new AudioContext()
+    speakers = limiter(ac)
+    speakers.connect(ac.destination)
+  }
   void ac.resume()
   return ac
 }
@@ -40,7 +44,7 @@ function playChord(chord: Chord, sound: ChordSound, at: number, long: number, to
 function softener(c: AudioContext, to: AudioNode) {
   const low = c.createBiquadFilter()
   low.type = 'lowpass'
-  low.frequency.value = 1000
+  low.frequency.value = PAD_TONE
   low.connect(to)
   return low
 }
@@ -50,14 +54,14 @@ export function previewChord() {
   if (run || !chord) return
   const c = context(), out = c.createGain()
   out.gain.value = loud('chords')
-  out.connect(c.destination)
+  out.connect(speakers!)
   playChord(chord, chordSound, c.currentTime + 0.005, 0.9, chordSound === 'pad' ? softener(c, out) : out)
 }
 /** One short note, to hear a pitch while drawing. */
 export function preview(key: number, melody: Melody = get().melody) {
   if (run) return
   const c = context()
-  playNote(c, get().sounds[melody], key, c.currentTime + 0.005, 0.22, c.destination, loud(melody))
+  playNote(c, get().sounds[melody], key, c.currentTime + 0.005, 0.22, speakers!, loud(melody))
 }
 export function stop() {
   if (!run) return
@@ -76,7 +80,7 @@ export function toggle() {
     return g
   }
   const tracks = { 1: track(1), 2: track(2), chords: track('chords') }, pad = softener(c, tracks.chords)
-  out.connect(c.destination)
+  out.connect(speakers!)
   run = { out, tracks, pad, timer: window.setInterval(tick, 25), pos: loopOf()?.[0] ?? 0, time: c.currentTime + 0.08, chord: '?', voice: null, heard: [], end: 0 }
   set({ playing: true })
   tick()

@@ -32,7 +32,7 @@ export function Knob({ track, name, color }: { track: Track; name: string; color
       // the focus leaves it, so the editor's keys work straight away
       onPointerUp={(e) => { from.current = null; e.currentTarget.blur() }}
       onPointerCancel={() => { from.current = null }}
-      onDoubleClick={() => turn(VOLUME)}
+      onDoubleClick={() => turn(VOLUME[track])}
       onKeyDown={(e) => {
         const by = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05 }[e.key]
         if (!by || e.metaKey || e.ctrlKey || e.altKey) return

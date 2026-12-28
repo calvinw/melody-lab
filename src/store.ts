@@ -48,8 +48,8 @@ const firstSong: SongState = {
     [8, 1, 64], [9, 0.5, 67], [9.5, 0.5, 69], [10, 2, 67], [12, 1, 71], [13, 0.5, 67], [13.5, 0.5, 69], [14, 2, 71]] as const)
     .map(([s, l, key], id) => ({ id, start: s * PPQ, len: l * PPQ, key })),
 }
-/** Where the knobs start. All of them at full stays just short of distorting. */
-export const VOLUME = 0.8
+/** Where the knobs start. The limiter keeps all of them at full from distorting. */
+export const VOLUME: Record<Track, number> = { 1: 0.8, 2: 0.8, chords: 0.6 }
 export const SIDE = 330, SIDE_MIN = 320
 const KEY = 'melody-lab-1'
 const saved = (): Partial<State> => {
@@ -59,7 +59,7 @@ const saved = (): Partial<State> => {
   } catch { return {} }
 }
 let state: State = {
-  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', melody: 1, showRoots: false, tab: 'settings', volume: { 1: VOLUME, 2: VOLUME, chords: VOLUME }, sounds: { 1: 'epiano', 2: 'flute' }, chordSound: 'pad', side: SIDE,
+  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', melody: 1, showRoots: false, tab: 'settings', volume: VOLUME, sounds: { 1: 'epiano', 2: 'flute' }, chordSound: 'pad', side: SIDE,
   loopMode: 'all', range: [0, BAR], tool: 'draw', lastLen: PPQ, ...saved(),
   on: { 1: true, 2: true, chords: true }, selected: new Set(), playing: false, trace: false, message: '',
 }

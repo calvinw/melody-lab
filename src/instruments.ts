@@ -93,3 +93,14 @@ export function playNote(c: BaseAudioContext, name: Instrument, key: number, at:
   oscs.forEach((o) => { o.connect(into); run(o) })
   env.connect(to)
 }
+
+/** The last stop before the speakers: it holds down peaks, so loud mixes don't distort. */
+export function limiter(c: BaseAudioContext) {
+  const l = c.createDynamicsCompressor()
+  l.threshold.value = -6
+  l.knee.value = 0
+  l.ratio.value = 20
+  l.attack.value = 0.002
+  l.release.value = 0.12
+  return l
+}

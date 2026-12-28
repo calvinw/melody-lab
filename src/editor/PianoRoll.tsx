@@ -31,7 +31,7 @@ const Grid = memo(function Grid({ width, end, step, chords, tonic, mode, lit, ro
     rows.push(<line key={`l${k}`} x1={0} x2={width} y1={yOf(k) + ROW} y2={yOf(k) + ROW} stroke={pc(k) === 0 ? LINES.octave : LINES.row} strokeWidth={1} />)
   }
   for (let t = 0; t <= end; t += step)
-    lines.push(<line key={t} x1={x(t)} x2={x(t)} y1={0} y2={HEIGHT} stroke={t % BAR === 0 ? LINES.bar : t % PPQ === 0 ? LINES.beat : LINES.step} strokeWidth={t % BAR === 0 ? 2 : 1} />)
+    lines.push(<line key={t} x1={x(t)} x2={x(t)} y1={0} y2={HEIGHT} stroke={t % PPQ === 0 ? LINES.beat : LINES.step} />)
   return <g>{rows}{lines}</g>
 })
 
