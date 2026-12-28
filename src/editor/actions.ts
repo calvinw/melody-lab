@@ -2,6 +2,7 @@
 import { stop, preview, previewChord } from '../player.ts'
 import { chordProgram, INSTRUMENTS, type ChordSound, type Instrument } from '../instruments.ts'
 import { midiFile } from '../midi.ts'
+import type { Placed } from '../rules/rules.ts'
 import { randomMelody } from '../rules/generate.ts'
 import { BAR, buildChords, LOW, melodyOf, NAMES, PROGRESSIONS, TOP, type Chord, type Melody, type Mode } from '../rules/theory.ts'
 import { edit, endOf, get, holding, inside, loopOf, placed, ruleSong, set, workAt, type Track } from '../store.ts'
@@ -54,10 +55,16 @@ export function shift(steps: number) {
 export function pitch(dir: 1 | -1, octave: boolean) {
   const { song, rules } = get(), ids = chosen()
   if (!ids.size) return
-  const near = inside(song), far = song.notes.filter((n) => !near.includes(n))
+  const before = placed(), near = inside(song), far = song.notes.filter((n) => !near.includes(n))
   edit({ notes: [...(octave ? move(near, shown(), ids, 0, 12 * dir, endOf(song)) : nudgePitch(near, ids, dir, ruleSong(song), rules)), ...far] })
+  leaveGhosts(before)
   const first = placed().find((n) => ids.has(n.id))
   if (first) preview(first.key, melodyOf(first))
+}
+/** Leaves a ghost, which fades out, where each note was that now sounds at another pitch. */
+function leaveGhosts(before: Placed[]) {
+  const now = shown()
+  set({ ghosts: before.filter((n) => now.has(n.id) && now.get(n.id) !== n.key) })
 }
 /** Moves all of the current melody, whatever is selected. */
 export function moveMelody(dir: 1 | -1, octave: boolean) {
@@ -66,7 +73,9 @@ export function moveMelody(dir: 1 | -1, octave: boolean) {
   if (!mine().length) return say(`Melody ${melody} has no notes yet.`)
   const notes = translate(song.notes, melody, dir, octave, ruleSong(song), rules, endOf(song), LOW, TOP)
   if (!notes) return say(`Melody ${melody} can't go ${octave ? 'an octave ' : ''}${dir > 0 ? 'higher' : 'lower'}: it would leave the piano roll.`)
+  const before = placed()
   edit({ notes })
+  leaveGhosts(before)
   const keys = mine().map((n) => n.key)
   set({ reveal: [Math.min(...keys), Math.max(...keys)] })
   preview(keys[0], melody)

@@ -17,7 +17,7 @@ export.
 **Looping:** all bars, the bar being edited, a stretch picked on the ruler, or off. Drag across the bar numbers for a new
 loop, drag either end to change it, or click a bar to loop it.
 
-**Editing:** draw, paint, select and delete tools; move, lengthen, move a whole melody up or down (its drawn shape shifts, then the rules fit it again), copy, paste, repeat, octave and pitch steps, undo and
+**Editing:** draw, paint, select and delete tools; move, lengthen, move a whole melody up or down (its drawn shape shifts, then the rules fit it again), with ghosts of the old places that fade out, copy, paste, repeat, octave and pitch steps, undo and
 redo. Keys follow LYNX SHARE and FL Studio (the Shortcuts button lists them). Work is kept in the browser.
 
 **Two melodies:** keys or buttons 1 and 2 choose which melody new notes go to, and move selected notes to it. Each has its

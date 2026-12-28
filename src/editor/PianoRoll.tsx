@@ -69,7 +69,11 @@ export function PianoRoll() {
   // a melody moved as a whole stays in view
   useEffect(() => {
     if (!s.reveal) return
-    const el = scroller.current!, view = el.clientHeight - LANE - RULER, top = yOf(s.reveal[1]), bottom = yOf(s.reveal[0]) + ROW
+    const el = scroller.current!, view = el.clientHeight - LANE - RULER
+    let top = yOf(s.reveal[1]), bottom = yOf(s.reveal[0]) + ROW
+    // its ghosts too, when there is room for both
+    const was = get().ghosts.map((n) => yOf(n.key)), high = Math.min(top, ...was), low = Math.max(bottom, ...was.map((y) => y + ROW))
+    if (low - high <= view - 2 * ROW) { top = high; bottom = low }
     if (bottom - top > view) el.scrollTop = (top + bottom - view) / 2
     else if (top < el.scrollTop) el.scrollTop = top - ROW
     else if (bottom > el.scrollTop + view) el.scrollTop = bottom - view + ROW
@@ -313,6 +317,12 @@ export function PianoRoll() {
               onPointerDown={down} onPointerMove={drag} onPointerUp={up} onPointerCancel={up} onDoubleClick={twice} onContextMenu={(e) => e.preventDefault()}>
               <Grid width={width} end={end} step={s.step} chords={song.chords} tonic={song.tonic} mode={song.mode} lit={s.rules.snap} roots={s.showRoots} />
               {part && <><rect x={0} y={0} width={x(part[0])} height={HEIGHT} fill="#000" fillOpacity={0.35} /><rect x={x(part[1])} y={0} width={width - x(part[1])} height={HEIGHT} fill="#000" fillOpacity={0.35} /></>}
+              {s.ghosts.length > 0 && (
+                // a new key for each move starts the fade again
+                <g key={s.ghosts.map((n) => `${n.id}:${n.key}`).join()} className="ghosts" pointerEvents="none" data-testid="ghosts" onAnimationEnd={() => set({ ghosts: [] })}>
+                  {s.ghosts.map((n) => <rect key={n.id} data-ghost={n.key} x={x(n.start) + 1.5} y={yOf(n.key) + 1.5} width={Math.max(4, x(n.len) - 2.5)} height={ROW - 3} rx={3} fill={NOTES[melodyOf(n)]} fillOpacity={0.35} stroke={NOTES[melodyOf(n)]} strokeDasharray="4 3" />)}
+                </g>
+              )}
               {notes.map((n) => {
                 const on = s.selected.has(n.id), w = Math.max(4, x(n.len) - 1.5)
                 return (

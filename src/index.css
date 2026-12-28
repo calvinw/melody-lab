@@ -131,3 +131,7 @@
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: 0s !important; transition-duration: 0s !important; }
 }
+
+/* Where moved notes were: seen for a moment, then gone. */
+.ghosts { animation: ghosts 1.5s ease-in forwards; }
+@keyframes ghosts { 0%, 25% { opacity: 1 } 100% { opacity: 0 } }

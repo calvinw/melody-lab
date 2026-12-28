@@ -41,6 +41,8 @@ export interface State {
   message: string
   /** the lowest and highest pitch the piano roll should bring into view */
   reveal: [number, number] | null
+  /** where the notes just moved by a key or button were; they fade out */
+  ghosts: Placed[]
 }
 
 const firstSong: SongState = {
@@ -63,7 +65,7 @@ const saved = (): Partial<State> => {
 let state: State = {
   song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', melody: 1, showRoots: false, tab: 'settings', volume: VOLUME, sounds: { 1: 'epiano', 2: 'flute' }, chordSound: 'pad', side: SIDE,
   loopMode: 'all', range: [0, BAR], tool: 'draw', lastLen: PPQ, ...saved(),
-  on: { 1: true, 2: true, chords: true }, selected: new Set(), playing: false, trace: false, message: '', reveal: null,
+  on: { 1: true, 2: true, chords: true }, selected: new Set(), playing: false, trace: false, message: '', reveal: null, ghosts: [],
 }
 /** Undo brings back the snap switch too, so undoing a snap shows the notes as they were laid down. */
 interface Step { song: SongState; snap: boolean }
@@ -80,7 +82,7 @@ export function set(change: Partial<State>) {
   listeners.forEach((l) => l())
 }
 function save() {
-  const { on: _o, selected: _s, playing: _p, trace: _t, message: _m, reveal: _r, ...keep } = state
+  const { on: _o, selected: _s, playing: _p, trace: _t, message: _m, reveal: _r, ghosts: _g, ...keep } = state
   try { localStorage.setItem(KEY, JSON.stringify(keep)) } catch { /* private window: nothing is kept */ }
 }
 window.addEventListener('pagehide', save)
@@ -90,11 +92,11 @@ export const useStore = () => useSyncExternalStore((l) => { listeners.add(l); re
 export function edit(change: Partial<SongState>, more: Partial<State> = {}) {
   past = [...past.slice(-199), here()]
   future = []
-  set({ message: '', trace: false, ...more, song: { ...state.song, ...change } })
+  set({ message: '', trace: false, ghosts: [], ...more, song: { ...state.song, ...change } })
 }
 /** A mouse gesture is one undo step however far it goes: hold, then live() as often as needed, then release. */
 export const hold = () => { held = state.song }
-export const live = (notes: Note[], more: Partial<State> = {}) => set({ message: '', trace: false, ...more, song: { ...state.song, notes } })
+export const live = (notes: Note[], more: Partial<State> = {}) => set({ message: '', trace: false, ghosts: [], ...more, song: { ...state.song, notes } })
 export function release(keep = true) {
   if (!held) return
   const before = held
@@ -109,7 +111,7 @@ export const holding = () => held !== null
 export const canUndo = () => past.length > 0
 export const canRedo = () => future.length > 0
 const goTo = ({ song, snap }: Step, message: string) =>
-  set({ song, rules: { ...state.rules, snap }, selected: new Set(), trace: false, message })
+  set({ song, rules: { ...state.rules, snap }, selected: new Set(), trace: false, ghosts: [], message })
 export function undo() {
   const step = past.at(-1)
   if (!step || held) return
