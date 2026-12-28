@@ -27,7 +27,7 @@ have a warm pad or any of the same. Each melody and the chords have an on/off bu
 and a volume knob; all are on when the page opens. Random melody fills only the current one.
 
 **Row colors:** slate, as in FL Studio. The lightest is the chord's root, then its other notes, then the rest of the
-key; the darkest are outside the key. Notes are colored by melody.
+key; black is outside the key. Notes are colored by melody.
 
 **Rules:**
 - Snap to chords: a note goes to the nearest chord note where it starts; a tie goes down. Notes that start together keep
