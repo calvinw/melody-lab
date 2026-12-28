@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react'
+import { useId, type CSSProperties, type ReactNode } from 'react'
 import { Brush, Download, Eraser, Keyboard, Magnet, Pencil, Play, Redo2, Shuffle, Square, SquareDashedMousePointer, Trash2, Undo2, Unlink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -11,6 +11,7 @@ import { NOTES, ROWS } from './editor/colors.ts'
 import { KeyPicker } from './editor/KeyPicker.tsx'
 import { PianoRoll } from './editor/PianoRoll.tsx'
 import { Pick } from './editor/Pick.tsx'
+import { SideHandle } from './editor/SideHandle.tsx'
 import { useKeys } from './editor/useKeys.ts'
 import { INSTRUMENTS, PAD, type ChordSound, type Instrument } from './instruments.ts'
 import { toggle } from './player.ts'
@@ -111,9 +112,9 @@ export default function App() {
         </div>
       </div>
 
-      <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_270px]">
+      <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_min(var(--side),50vw)]" style={{ '--side': `${s.side}px` } as CSSProperties}>
         <div className="h-[65dvh] min-h-0 lg:h-auto"><PianoRoll /></div>
-        <aside className="flex flex-col gap-2.5 overflow-auto rounded-lg border border-white/10 bg-card p-4" aria-label="Settings">
+        <div className="relative min-h-0"><SideHandle /><aside className="flex h-full flex-col gap-2.5 overflow-auto rounded-lg border border-white/10 bg-card p-4" aria-label="Settings">
           <h2 className="font-semibold">Editing</h2>
           <Pick beside label="Grid" value={String(s.step)} onChange={(v) => set({ step: +v })} options={STEPS} />
           <Pick beside label="Loop" value={s.loopMode} onChange={(v) => set({ loopMode: v as LoopMode, ...(v === 'follow' ? { range: [0, endOf(song)] as [number, number] } : {}) })}
@@ -140,7 +141,7 @@ export default function App() {
             <li className="flex items-center gap-2"><span className="h-3 w-5 shrink-0 rounded-sm border border-white/15" style={{ background: ROWS.outside }} />Outside the key</li>
             <li className="col-span-2 flex items-center gap-2"><span className="flex h-3 w-5 shrink-0 items-center justify-end rounded-sm pr-0.5" style={{ background: NOTES[1] }}><span className="size-1.5 rounded-full bg-[#141519]" /></span>Dot: a free note, outside the rules</li>
           </ul>
-        </aside>
+        </aside></div>
       </main>
       <footer className="flex flex-wrap justify-between gap-x-6 text-sm text-muted-foreground">
         <p role="status">{s.message || `${notes.length} notes, ${steps} of them passing or neighbor notes.${s.selected.size ? ` ${s.selected.size} selected.` : ''}`}</p>
