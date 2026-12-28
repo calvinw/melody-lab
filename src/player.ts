@@ -1,4 +1,5 @@
 // Plays the melody and chords with Web Audio. It reads the song a moment ahead of the sound, so edits are heard at once.
+import { playNote } from './instruments.ts'
 import { padKeys } from './midi.ts'
 import { BAR, chordAt, chordName, melodyOf, PPQ, toBlocks, type Melody } from './rules/theory.ts'
 import { endOf, get, loopOf, placed, set } from './store.ts'
@@ -12,10 +13,11 @@ function context() {
   void ac.resume()
   return ac
 }
-function tone(key: number, at: number, long: number, gain: number, type: OscillatorType, soft: boolean, to: AudioNode) {
+/** One note of the chords. */
+function padNote(key: number, at: number, long: number, to: AudioNode) {
   const c = ac!, osc = c.createOscillator(), env = c.createGain()
-  const rise = soft ? 0.04 : 0.008, stop = at + Math.max(long, 0.06)
-  osc.type = type
+  const gain = 0.06, rise = 0.04, stop = at + Math.max(long, 0.06)
+  osc.type = 'sawtooth'
   osc.frequency.value = 440 * 2 ** ((key - 69) / 12)
   env.gain.setValueAtTime(0, at)
   env.gain.linearRampToValueAtTime(gain, at + rise)
@@ -25,12 +27,11 @@ function tone(key: number, at: number, long: number, gain: number, type: Oscilla
   osc.start(at)
   osc.stop(stop + 0.02)
 }
-const SOUND: Record<Melody, [gain: number, type: OscillatorType]> = { 1: [0.2, 'triangle'], 2: [0.06, 'square'] }
 /** One short note, to hear a pitch while drawing. */
 export function preview(key: number, melody: Melody = get().melody) {
   if (run) return
   const c = context()
-  tone(key, c.currentTime + 0.005, 0.22, ...SOUND[melody], false, c.destination)
+  playNote(c, get().sounds[melody], key, c.currentTime + 0.005, 0.22, c.destination)
 }
 export function stop() {
   if (!run) return
@@ -76,11 +77,11 @@ function tick() {
       run.voice.connect(run.pad)
       run.chord = name
       const until = Math.min((Math.floor(run.pos / BAR) + 1) * BAR, last)
-      if (chord) for (const key of padKeys(chord)) tone(key, run.time, (until - run.pos) * perTick, 0.06, 'sawtooth', true, run.voice)
+      if (chord) for (const key of padKeys(chord)) padNote(key, run.time, (until - run.pos) * perTick, run.voice)
     }
     for (const n of notes)
       if (n.start >= run.pos && n.start < next)
-        tone(n.key, run.time + (n.start - run.pos) * perTick, Math.min(n.len, last - n.start) * perTick, ...SOUND[melodyOf(n)], false, run.out)
+        playNote(ac, s.sounds[melodyOf(n)], n.key, run.time + (n.start - run.pos) * perTick, Math.min(n.len, last - n.start) * perTick, run.out)
     run.heard.push([run.time, run.pos, perTick])
     if (run.heard.length > 40) run.heard.shift()
     run.time += (next - run.pos) * perTick

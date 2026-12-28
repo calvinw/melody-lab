@@ -21,7 +21,7 @@ loop, drag either end to change it, or click a bar to loop it.
 redo. Keys follow LYNX SHARE and FL Studio (the Shortcuts button lists them). Work is kept in the browser.
 
 **Two melodies:** keys or buttons 1 and 2 choose which melody new notes go to, and move selected notes to it. Each has its
-own color and sound, and its own MIDI track. Hear plays both or just one. Random melody fills only the current one.
+own color, its own MIDI track, and its own instrument: electric piano, flute, clarinet, guitar or soft synth. Hear plays both or just one. Random melody fills only the current one.
 
 **Row colors:** bright red is the chord's root, dark red its other notes, grey the rest of the key, nearly black
 outside the key. Notes are colored by melody.

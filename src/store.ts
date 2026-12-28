@@ -1,6 +1,7 @@
 // The app's state. `song` and the snap switch can be undone; everything else is a setting. Both are kept in this browser.
 import { useSyncExternalStore } from 'react'
 import { applyRules, DEFAULT_RULES, type Placed, type Rules, type Song } from './rules/rules.ts'
+import type { Instrument } from './instruments.ts'
 import type { Feel } from './rules/generate.ts'
 import { BAR, buildChords, PPQ, PROGRESSIONS, toBlocks, type Chord, type Melody, type Mode, type Note } from './rules/theory.ts'
 
@@ -18,6 +19,7 @@ export interface State {
   melody: Melody
   /** which melodies sound; 0 is both */
   hear: 0 | Melody
+  sounds: Record<Melody, Instrument>
   loopMode: LoopMode
   range: [number, number]
   tool: Tool
@@ -44,7 +46,7 @@ const saved = (): Partial<State> => {
   } catch { return {} }
 }
 let state: State = {
-  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', chordsOn: true, melody: 1, hear: 0,
+  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', chordsOn: true, melody: 1, hear: 0, sounds: { 1: 'epiano', 2: 'flute' },
   loopMode: 'all', range: [0, BAR], tool: 'draw', lastLen: PPQ, ...saved(),
   selected: new Set(), playing: false, trace: false, message: '',
 }

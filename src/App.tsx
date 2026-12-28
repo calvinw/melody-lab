@@ -12,6 +12,7 @@ import { KeyPicker } from './editor/KeyPicker.tsx'
 import { PianoRoll } from './editor/PianoRoll.tsx'
 import { Pick } from './editor/Pick.tsx'
 import { useKeys } from './editor/useKeys.ts'
+import { INSTRUMENTS, type Instrument } from './instruments.ts'
 import { toggle } from './player.ts'
 import type { Feel } from './rules/generate.ts'
 import { explain } from './rules/explain.ts'
@@ -130,6 +131,7 @@ export default function App() {
             <li className="flex items-center gap-2"><span className="flex h-3 w-6 items-center justify-end rounded-sm pr-0.5" style={{ background: NOTES[1] }}><span className="size-1.5 rounded-full bg-[#141519]" /></span>Dot: a free note, outside the rules</li>
           </ul>
           <hr />
+          {([1, 2] as const).map((m) => <Pick key={m} label={`Melody ${m} sound`} value={s.sounds[m]} onChange={(v) => act.setSound(m, v as Instrument)} options={Object.entries(INSTRUMENTS).map(([k, i]) => [k, i.label])} />)}
           <Toggle label="Play the chords" checked={s.chordsOn} onChange={(chordsOn) => set({ chordsOn })} />
           <hr />
           <Button variant="secondary" disabled={!s.selected.size || !rules.snap} onClick={() => act.toggleFree()}>{allFree ? <Magnet /> : <Unlink />}{allFree ? 'Snap selected notes again' : 'Free selected notes'}</Button>

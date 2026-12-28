@@ -1,5 +1,6 @@
 // Everything a key or a button can do.
 import { stop, preview } from '../player.ts'
+import { INSTRUMENTS, type Instrument } from '../instruments.ts'
 import { midiFile } from '../midi.ts'
 import { randomMelody } from '../rules/generate.ts'
 import { BAR, buildChords, melodyOf, NAMES, PROGRESSIONS, type Chord, type Melody, type Mode } from '../rules/theory.ts'
@@ -87,6 +88,11 @@ export function chooseMelody(melody: Melody) {
   const moved = placed().filter((n) => before.get(n.id) !== n.key).length
   say(`${count(mine.length)} now in melody ${melody}.${moved ? ` ${count(moved)} changed pitch, because each melody has its own passing notes.` : ''}`)
 }
+/** Changes a melody's sound, and plays a note of it when the song is stopped. */
+export function setSound(melody: Melody, sound: Instrument) {
+  set({ sounds: { ...get().sounds, [melody]: sound } })
+  preview(placed().find((n) => melodyOf(n) === melody)?.key ?? 72, melody)
+}
 export function quantizeStarts() {
   const { song, step } = get()
   edit({ notes: quantize(song.notes, chosen(), step, endOf(song)) }, { message: 'Note starts moved to the grid.' })
@@ -146,7 +152,7 @@ export function setChord(bar: number, chord: Chord | null) {
 export function download() {
   const s = get(), notes = placed(s)
   if (!notes.length) return say('Draw a melody first.')
-  const url = URL.createObjectURL(new Blob([midiFile(notes, ruleSong(s.song).blocks, s.bpm, endOf(s.song))], { type: 'audio/midi' }))
+  const url = URL.createObjectURL(new Blob([midiFile(notes, ruleSong(s.song).blocks, s.bpm, endOf(s.song), { 1: INSTRUMENTS[s.sounds[1]].program, 2: INSTRUMENTS[s.sounds[2]].program })], { type: 'audio/midi' }))
   const a = document.createElement('a')
   a.href = url
   a.download = `melody ${NAMES[s.song.tonic].replace('♯', ' sharp')} ${s.song.mode}.mid`

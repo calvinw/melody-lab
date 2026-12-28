@@ -24,7 +24,7 @@ npm run build    # the finished site, in dist/
 | `src/rules/generate.ts` | The random melody generator: any notes of the key, for the rules to work on. |
 | `src/rules/theory.ts` | Keys, scales, chords, progressions. |
 | `src/editor/` | The piano roll, keys and mouse, and the editing operations. |
-| `src/player.ts`, `src/midi.ts` | Sound and MIDI export. |
+| `src/player.ts`, `src/instruments.ts`, `src/midi.ts` | Playing, the instruments, and MIDI export. |
 
 Nothing in `src/rules/` touches the screen or the sound, so it can be rewritten in C++ and checked against `cases.json`.
 Times there are in beats and every case is in C major. In the code, times are ticks, 960 to a beat, as in LYNX.
