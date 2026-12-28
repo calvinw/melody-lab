@@ -18,6 +18,8 @@ export interface State {
   feel: Feel
   /** the melody new notes go to */
   melody: Melody
+  /** give each chord's root its own shade in the piano roll */
+  showRoots: boolean
   /** the sidebar's open tab */
   tab: Tab
   /** which parts sound; all of them each time the page opens */
@@ -57,7 +59,7 @@ const saved = (): Partial<State> => {
   } catch { return {} }
 }
 let state: State = {
-  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', melody: 1, tab: 'settings', volume: { 1: VOLUME, 2: VOLUME, chords: VOLUME }, sounds: { 1: 'epiano', 2: 'flute' }, chordSound: 'pad', side: SIDE,
+  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', melody: 1, showRoots: false, tab: 'settings', volume: { 1: VOLUME, 2: VOLUME, chords: VOLUME }, sounds: { 1: 'epiano', 2: 'flute' }, chordSound: 'pad', side: SIDE,
   loopMode: 'all', range: [0, BAR], tool: 'draw', lastLen: PPQ, ...saved(),
   on: { 1: true, 2: true, chords: true }, selected: new Set(), playing: false, trace: false, message: '',
 }

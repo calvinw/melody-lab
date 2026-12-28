@@ -18,14 +18,14 @@ const stacked = (s: State = get()) => [...placed(s)].sort((a, b) => +(melodyOf(a
 /** What a new note needs to belong to the current melody. */
 const mine = () => (get().melody === 1 ? {} : { melody: get().melody })
 
-/** Each bar's rows: slate green for the chord (lighter for its root), dark green for the rest of the key, black outside it. */
-const Grid = memo(function Grid({ width, end, step, chords, tonic, mode, lit }: { width: number; end: number; step: number; chords: (Chord | null)[]; tonic: number; mode: Mode; lit: boolean }) {
+/** Each bar's rows: slate green for the chord (lighter for its root, if that is switched on), dark green for the rest of the key, black outside it. */
+const Grid = memo(function Grid({ width, end, step, chords, tonic, mode, lit, roots }: { width: number; end: number; step: number; chords: (Chord | null)[]; tonic: number; mode: Mode; lit: boolean; roots: boolean }) {
   const x = (t: number) => (t / end) * width
   const rows = [], lines = [], scales = chords.map((c) => scaleOver(tonic, mode, c))
   for (let k = TOP; k >= LOW; k--) {
     chords.forEach((c, i) => {
       const tone = lit && c && inChord(c, k)
-      const fill = tone ? (pc(k) === c.root ? ROWS.root : ROWS.chord) : scales[i].includes(pc(k)) ? ROWS.key : ROWS.outside
+      const fill = tone ? (roots && pc(k) === c.root ? ROWS.root : ROWS.chord) : scales[i].includes(pc(k)) ? ROWS.key : ROWS.outside
       rows.push(<rect key={`${k}-${i}`} data-row={`${k}-${i}`} x={x(i * BAR)} y={yOf(k)} width={x(BAR)} height={ROW} fill={fill} />)
     })
     rows.push(<line key={`l${k}`} x1={0} x2={width} y1={yOf(k) + ROW} y2={yOf(k) + ROW} stroke={pc(k) === 0 ? LINES.octave : LINES.row} strokeWidth={1} />)
@@ -301,7 +301,7 @@ export function PianoRoll() {
           <div className="relative" style={{ width, height: HEIGHT }}>
             <svg ref={grid} width={width} height={HEIGHT} className="block touch-none" role="img" aria-label={`Piano roll with ${notes.length} notes`} data-testid="grid"
               onPointerDown={down} onPointerMove={drag} onPointerUp={up} onPointerCancel={up} onDoubleClick={twice} onContextMenu={(e) => e.preventDefault()}>
-              <Grid width={width} end={end} step={s.step} chords={song.chords} tonic={song.tonic} mode={song.mode} lit={s.rules.snap} />
+              <Grid width={width} end={end} step={s.step} chords={song.chords} tonic={song.tonic} mode={song.mode} lit={s.rules.snap} roots={s.showRoots} />
               {part && <><rect x={0} y={0} width={x(part[0])} height={HEIGHT} fill="#000" fillOpacity={0.35} /><rect x={x(part[1])} y={0} width={width - x(part[1])} height={HEIGHT} fill="#000" fillOpacity={0.35} /></>}
               {notes.map((n) => {
                 const on = s.selected.has(n.id), w = Math.max(4, x(n.len) - 1.5)

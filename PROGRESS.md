@@ -26,7 +26,7 @@ synth, super saw, synth pluck, acid, chip, glass bell, organ or strings. The cho
 have a warm pad or any of the same. Each melody and the chords have an on/off button
 and a volume knob; all are on when the page opens. Random melody fills only the current one.
 
-**Row colors:** slate green for the notes of the chord, lighter for its root, a green halfway to black for the rest of
+**Row colors:** slate green for the notes of the chord, lighter for its root if Show root notes is on, a green halfway to black for the rest of
 the key, and black outside it. Notes are colored by melody.
 
 **Rules:**
