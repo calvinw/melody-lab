@@ -2,12 +2,12 @@ import { useId } from 'react'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
-/** A labelled menu. After a choice the focus leaves it, so the editor's keys work straight away. */
-export function Pick({ label, value, options, onChange, className = '' }: { label: string; value: string; options: (readonly [string, string])[]; onChange: (v: string) => void; className?: string }) {
+/** A labelled menu, the label above it or beside it. After a choice the focus leaves it, so the editor's keys work straight away. */
+export function Pick({ label, value, options, onChange, className = '', beside = false }: { label: string; value: string; options: (readonly [string, string])[]; onChange: (v: string) => void; className?: string; beside?: boolean }) {
   const id = useId()
   return (
-    <div className={`grid gap-1 ${className}`}>
-      <Label htmlFor={id} className="text-xs text-muted-foreground">{label}</Label>
+    <div className={`grid ${beside ? 'grid-cols-[1fr_150px] items-center gap-2' : 'gap-1'} ${className}`}>
+      <Label htmlFor={id} className={beside ? '' : 'text-xs text-muted-foreground'}>{label}</Label>
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger id={id} className="w-full"><SelectValue placeholder="Choose" /></SelectTrigger>
         <SelectContent position="popper" onCloseAutoFocus={(e) => e.preventDefault()}>

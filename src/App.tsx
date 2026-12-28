@@ -102,9 +102,6 @@ export default function App() {
             {([1, 2] as const).map((m) => <ToggleGroupItem key={m} value={String(m)} aria-label={`Melody ${m}`} title={`Draw in melody ${m}, or give it the selected notes (${m})`} className="gap-1.5 data-[state=on]:bg-foreground data-[state=on]:text-background"><span className="size-3 rounded-sm" style={{ background: NOTES[m] }} />{m}</ToggleGroupItem>)}
           </ToggleGroup>
         </div>
-        <Pick label="Grid" className="w-26" value={String(s.step)} onChange={(v) => set({ step: +v })} options={STEPS} />
-        <Pick label="Loop" className="w-40" value={s.loopMode} onChange={(v) => set({ loopMode: v as LoopMode, ...(v === 'follow' ? { range: [0, endOf(song)] as [number, number] } : {}) })}
-          options={[['all', `All ${song.bars} bars`], ['follow', "Bar I'm editing"], ['range', 'Picked on ruler'], ['off', 'Off']]} />
         <Pick label="Random feel" className="w-26" value={s.feel} onChange={(v) => set({ feel: v as Feel })} options={[['calm', 'Calm'], ['medium', 'Medium'], ['busy', 'Busy']]} />
         <Button variant="secondary" onClick={act.randomise}><Shuffle />{`Random melody ${s.melody}`}{some && `, bar${to - from > 1 ? `s ${from + 1}–${to}` : ` ${from + 1}`}`}</Button>
         <div className="ml-auto flex gap-2">
@@ -116,27 +113,33 @@ export default function App() {
 
       <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_270px]">
         <div className="h-[65dvh] min-h-0 lg:h-auto"><PianoRoll /></div>
-        <aside className="flex flex-col gap-4 overflow-auto rounded-lg border border-white/10 bg-card p-4" aria-label="Rules">
+        <aside className="flex flex-col gap-2.5 overflow-auto rounded-lg border border-white/10 bg-card p-4" aria-label="Settings">
+          <h2 className="font-semibold">Editing</h2>
+          <Pick beside label="Grid" value={String(s.step)} onChange={(v) => set({ step: +v })} options={STEPS} />
+          <Pick beside label="Loop" value={s.loopMode} onChange={(v) => set({ loopMode: v as LoopMode, ...(v === 'follow' ? { range: [0, endOf(song)] as [number, number] } : {}) })}
+            options={[['all', `All ${song.bars} bars`], ['follow', "Bar I'm editing"], ['range', 'Picked on ruler'], ['off', 'Off']]} />
+          <hr />
+          <h2 className="font-semibold">Sound</h2>
+          <Pick beside label="Hear" value={String(s.hear)} onChange={(v) => set({ hear: +v as State['hear'] })} options={[['0', 'Both melodies'], ['1', 'Melody 1 only'], ['2', 'Melody 2 only']]} />
+          {([1, 2] as const).map((m) => <Pick beside key={m} label={`Melody ${m}`} value={s.sounds[m]} onChange={(v) => act.setSound(m, v as Instrument)} options={Object.entries(INSTRUMENTS).map(([k, i]) => [k, i.label])} />)}
+          <Pick beside label="Chords" value={s.chordSound} onChange={(v) => act.setChordSound(v as ChordSound)} options={[['pad', PAD.label], ...Object.entries(INSTRUMENTS).map(([k, i]): [string, string] => [k, i.label])]} />
+          <Toggle label="Play the chords" checked={s.chordsOn} onChange={(chordsOn) => set({ chordsOn })} />
+          <hr />
           <h2 className="font-semibold">Rules</h2>
           <Toggle label="Snap to chords" note="Notes go to the nearest red row." checked={rules.snap} onChange={act.setSnap} />
           <Toggle label="Keep passing notes" note="Quick steps between two notes, like C D E." checked={rules.passing} disabled={!rules.snap} onChange={(passing) => rule({ passing })} />
           <Toggle label="Keep neighbor notes" note="Quick steps out and back, like C D C." checked={rules.neighbor} disabled={!rules.snap} onChange={(neighbor) => rule({ neighbor })} />
-          <Pick label="Quick means up to" value={String(rules.quickest)} onChange={(v) => rule({ quickest: +v })} options={[[String(PPQ / 4), '1/4 beat'], [String(PPQ / 2), '1/2 beat'], [String((PPQ * 3) / 4), '3/4 beat']]} />
-          <ul className="grid gap-1.5 text-xs text-muted-foreground">
-            <li className="flex items-center gap-2"><span className="h-3 w-6 rounded-sm bg-[#5f272c]" />Row: the chord's root</li>
-            <li className="flex items-center gap-2"><span className="h-3 w-6 rounded-sm bg-[#3e2227]" />Row: other chord notes</li>
-            <li className="flex items-center gap-2"><span className="h-3 w-6 rounded-sm border border-white/15" style={{ background: ROWS.key }} />Row: in the key</li>
-            <li className="flex items-center gap-2"><span className="h-3 w-6 rounded-sm border border-white/15" style={{ background: ROWS.outside }} />Row: outside the key</li>
-            <li className="flex items-center gap-2"><span className="flex h-3 w-6 items-center justify-end rounded-sm pr-0.5" style={{ background: NOTES[1] }}><span className="size-1.5 rounded-full bg-[#141519]" /></span>Dot: a free note, outside the rules</li>
-          </ul>
-          <hr />
-          <Pick label="Hear" value={String(s.hear)} onChange={(v) => set({ hear: +v as State['hear'] })} options={[['0', 'Both melodies'], ['1', 'Melody 1 only'], ['2', 'Melody 2 only']]} />
-          {([1, 2] as const).map((m) => <Pick key={m} label={`Melody ${m} sound`} value={s.sounds[m]} onChange={(v) => act.setSound(m, v as Instrument)} options={Object.entries(INSTRUMENTS).map(([k, i]) => [k, i.label])} />)}
-          <Toggle label="Play the chords" checked={s.chordsOn} onChange={(chordsOn) => set({ chordsOn })} />
-          <Pick label="Chord sound" value={s.chordSound} onChange={(v) => act.setChordSound(v as ChordSound)} options={[['pad', PAD.label], ...Object.entries(INSTRUMENTS).map(([k, i]): [string, string] => [k, i.label])]} />
-          <hr />
+          <Pick beside label="Quick is" value={String(rules.quickest)} onChange={(v) => rule({ quickest: +v })} options={[[String(PPQ / 4), 'Up to 1/4 beat'], [String(PPQ / 2), 'Up to 1/2 beat'], [String((PPQ * 3) / 4), 'Up to 3/4 beat']]} />
           <Button variant="secondary" disabled={!s.selected.size || !rules.snap} onClick={() => act.toggleFree()}>{allFree ? <Magnet /> : <Unlink />}{allFree ? 'Snap selected notes again' : 'Free selected notes'}</Button>
           <p className="text-sm" data-testid="why">{one ? explain(one, notes, ruleSong(song).blocks) : `Select one note (${cmd} click) to see why it is where it is.`}</p>
+          <hr />
+          <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs text-muted-foreground" aria-label="Colors">
+            <li className="flex items-center gap-2"><span className="h-3 w-5 shrink-0 rounded-sm bg-[#5f272c]" />Chord's root</li>
+            <li className="flex items-center gap-2"><span className="h-3 w-5 shrink-0 rounded-sm bg-[#3e2227]" />Chord notes</li>
+            <li className="flex items-center gap-2"><span className="h-3 w-5 shrink-0 rounded-sm border border-white/15" style={{ background: ROWS.key }} />In the key</li>
+            <li className="flex items-center gap-2"><span className="h-3 w-5 shrink-0 rounded-sm border border-white/15" style={{ background: ROWS.outside }} />Outside the key</li>
+            <li className="col-span-2 flex items-center gap-2"><span className="flex h-3 w-5 shrink-0 items-center justify-end rounded-sm pr-0.5" style={{ background: NOTES[1] }}><span className="size-1.5 rounded-full bg-[#141519]" /></span>Dot: a free note, outside the rules</li>
+          </ul>
         </aside>
       </main>
       <footer className="flex flex-wrap justify-between gap-x-6 text-sm text-muted-foreground">
