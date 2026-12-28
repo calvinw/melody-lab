@@ -2,11 +2,14 @@
 import { playNote, type ChordSound } from './instruments.ts'
 import { padKeys } from './midi.ts'
 import { BAR, chordAt, chordName, melodyOf, PPQ, toBlocks, type Chord, type Melody } from './rules/theory.ts'
-import { audible, endOf, get, loopOf, placed, set } from './store.ts'
+import { audible, endOf, get, loopOf, placed, set, type Track } from './store.ts'
 
 const SLICE = PPQ / 8, AHEAD = 0.12, CHORD_LEVEL = 0.27
 let ac: AudioContext | null = null
-let run: { out: GainNode; pad: BiquadFilterNode; timer: number; pos: number; time: number; chord: string; voice: GainNode | null; heard: [number, number, number][]; end: number } | null = null
+/** What a knob does to the sound: gentler at the bottom than a straight line. */
+const loud = (track: Track) => get().volume[track] ** 1.5
+const TRACKS: Track[] = [1, 2, 'chords']
+let run: { out: GainNode; tracks: Record<Track, GainNode>; pad: BiquadFilterNode; timer: number; pos: number; time: number; chord: string; voice: GainNode | null; heard: [number, number, number][]; end: number } | null = null
 
 function context() {
   ac ??= new AudioContext()
@@ -45,14 +48,16 @@ function softener(c: AudioContext, to: AudioNode) {
 export function previewChord() {
   const { song, chordSound } = get(), chord = song.chords.find((c) => c)
   if (run || !chord) return
-  const c = context()
-  playChord(chord, chordSound, c.currentTime + 0.005, 0.9, chordSound === 'pad' ? softener(c, c.destination) : c.destination)
+  const c = context(), out = c.createGain()
+  out.gain.value = loud('chords')
+  out.connect(c.destination)
+  playChord(chord, chordSound, c.currentTime + 0.005, 0.9, chordSound === 'pad' ? softener(c, out) : out)
 }
 /** One short note, to hear a pitch while drawing. */
 export function preview(key: number, melody: Melody = get().melody) {
   if (run) return
   const c = context()
-  playNote(c, get().sounds[melody], key, c.currentTime + 0.005, 0.22, c.destination)
+  playNote(c, get().sounds[melody], key, c.currentTime + 0.005, 0.22, c.destination, loud(melody))
 }
 export function stop() {
   if (!run) return
@@ -63,15 +68,23 @@ export function stop() {
 }
 export function toggle() {
   if (run) return stop()
-  const c = context(), out = c.createGain(), pad = softener(c, out)
+  const c = context(), out = c.createGain()
+  const track = (t: Track) => {
+    const g = c.createGain()
+    g.gain.value = loud(t)
+    g.connect(out)
+    return g
+  }
+  const tracks = { 1: track(1), 2: track(2), chords: track('chords') }, pad = softener(c, tracks.chords)
   out.connect(c.destination)
-  run = { out, pad, timer: window.setInterval(tick, 25), pos: loopOf()?.[0] ?? 0, time: c.currentTime + 0.08, chord: '?', voice: null, heard: [], end: 0 }
+  run = { out, tracks, pad, timer: window.setInterval(tick, 25), pos: loopOf()?.[0] ?? 0, time: c.currentTime + 0.08, chord: '?', voice: null, heard: [], end: 0 }
   set({ playing: true })
   tick()
 }
 function tick() {
   if (!run || !ac) return
   const s = get(), blocks = toBlocks(s.song.chords), notes = placed(s).filter((n) => audible(melodyOf(n), s)), perTick = 60 / s.bpm / PPQ
+  for (const t of TRACKS) run.tracks[t].gain.setTargetAtTime(loud(t), ac.currentTime, 0.015)
   while (!run.end && run.time < ac.currentTime + AHEAD) {
     const loop = loopOf(s), last = loop ? loop[1] : endOf(s.song)
     let fresh = run.pos % BAR === 0
@@ -92,14 +105,14 @@ function tick() {
         run.voice.gain.linearRampToValueAtTime(0, run.time + 0.04)
       }
       run.voice = ac.createGain()
-      run.voice.connect(s.chordSound === 'pad' ? run.pad : run.out)
+      run.voice.connect(s.chordSound === 'pad' ? run.pad : run.tracks.chords)
       run.chord = name
       const until = Math.min((Math.floor(run.pos / BAR) + 1) * BAR, last)
       if (chord) playChord(chord, s.chordSound, run.time, (until - run.pos) * perTick, run.voice)
     }
     for (const n of notes)
       if (n.start >= run.pos && n.start < next)
-        playNote(ac, s.sounds[melodyOf(n)], n.key, run.time + (n.start - run.pos) * perTick, Math.min(n.len, last - n.start) * perTick, run.out)
+        playNote(ac, s.sounds[melodyOf(n)], n.key, run.time + (n.start - run.pos) * perTick, Math.min(n.len, last - n.start) * perTick, run.tracks[melodyOf(n)])
     run.heard.push([run.time, run.pos, perTick])
     if (run.heard.length > 40) run.heard.shift()
     run.time += (next - run.pos) * perTick

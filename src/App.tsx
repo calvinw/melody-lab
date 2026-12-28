@@ -10,6 +10,7 @@ import * as act from './editor/actions.ts'
 import { NOTES, ROWS } from './editor/colors.ts'
 import { KeyPicker } from './editor/KeyPicker.tsx'
 import { PianoRoll } from './editor/PianoRoll.tsx'
+import { Knob } from './editor/Knob.tsx'
 import { Pick } from './editor/Pick.tsx'
 import { SideHandle } from './editor/SideHandle.tsx'
 import { useKeys } from './editor/useKeys.ts'
@@ -119,7 +120,7 @@ export default function App() {
         </div>
       </div>
 
-      <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_clamp(290px,var(--side),50vw)]" style={{ '--side': `${s.side}px` } as CSSProperties}>
+      <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_clamp(320px,var(--side),50vw)]" style={{ '--side': `${s.side}px` } as CSSProperties}>
         <div className="h-[65dvh] min-h-0 lg:h-auto"><PianoRoll /></div>
         <div className="relative min-h-0"><SideHandle /><aside className="flex h-full flex-col gap-2.5 overflow-auto rounded-lg border border-white/10 bg-card p-4" aria-label="Settings">
           <h2 className="font-semibold">Editing</h2>
@@ -128,8 +129,8 @@ export default function App() {
             options={[['all', `All ${song.bars} bars`], ['follow', "Bar I'm editing"], ['range', 'Picked on ruler'], ['off', 'Off']]} />
           <hr />
           <h2 className="font-semibold">Sound</h2>
-          {([1, 2] as const).map((m) => <Pick beside key={m} label={`Melody ${m}`} after={<Solo track={m} name={`melody ${m}`} on={s.solo.includes(m)} />} value={s.sounds[m]} onChange={(v) => act.setSound(m, v as Instrument)} options={Object.entries(INSTRUMENTS).map(([k, i]) => [k, i.label])} />)}
-          <Pick beside label="Chords" after={<Solo track="chords" name="the chords" on={s.solo.includes('chords')} />} value={s.chordSound} onChange={(v) => act.setChordSound(v as ChordSound)} options={[['pad', PAD.label], ...Object.entries(INSTRUMENTS).map(([k, i]): [string, string] => [k, i.label])]} />
+          {([1, 2] as const).map((m) => <Pick beside key={m} label={`Melody ${m}`} after={<><Knob track={m} name={`Melody ${m}`} color={NOTES[m]} /><Solo track={m} name={`melody ${m}`} on={s.solo.includes(m)} /></>} value={s.sounds[m]} onChange={(v) => act.setSound(m, v as Instrument)} options={Object.entries(INSTRUMENTS).map(([k, i]) => [k, i.label])} />)}
+          <Pick beside label="Chords" after={<><Knob track="chords" name="Chords" color="#7fb0e6" /><Solo track="chords" name="the chords" on={s.solo.includes('chords')} /></>} value={s.chordSound} onChange={(v) => act.setChordSound(v as ChordSound)} options={[['pad', PAD.label], ...Object.entries(INSTRUMENTS).map(([k, i]): [string, string] => [k, i.label])]} />
           <Toggle label="Play the chords" checked={s.chordsOn} onChange={(chordsOn) => set({ chordsOn })} />
           <hr />
           <h2 className="font-semibold">Rules</h2>

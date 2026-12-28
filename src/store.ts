@@ -20,6 +20,8 @@ export interface State {
   melody: Melody
   /** what is soloed; with nothing soloed, everything sounds */
   solo: Track[]
+  /** the knobs, 0 to 1 */
+  volume: Record<Track, number>
   sounds: Record<Melody, Instrument>
   chordSound: ChordSound
   /** the sidebar's width in pixels */
@@ -42,7 +44,9 @@ const firstSong: SongState = {
     [8, 1, 64], [9, 0.5, 67], [9.5, 0.5, 69], [10, 2, 67], [12, 1, 71], [13, 0.5, 67], [13.5, 0.5, 69], [14, 2, 71]] as const)
     .map(([s, l, key], id) => ({ id, start: s * PPQ, len: l * PPQ, key })),
 }
-export const SIDE = 300, SIDE_MIN = 290
+/** Where the knobs start. All of them at full stays just short of distorting. */
+export const VOLUME = 0.8
+export const SIDE = 330, SIDE_MIN = 320
 const KEY = 'melody-lab-1'
 const saved = (): Partial<State> => {
   try {
@@ -51,7 +55,7 @@ const saved = (): Partial<State> => {
   } catch { return {} }
 }
 let state: State = {
-  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', chordsOn: true, melody: 1, solo: [], sounds: { 1: 'epiano', 2: 'flute' }, chordSound: 'pad', side: SIDE,
+  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', chordsOn: true, melody: 1, solo: [], volume: { 1: VOLUME, 2: VOLUME, chords: VOLUME }, sounds: { 1: 'epiano', 2: 'flute' }, chordSound: 'pad', side: SIDE,
   loopMode: 'all', range: [0, BAR], tool: 'draw', lastLen: PPQ, ...saved(),
   selected: new Set(), playing: false, trace: false, message: '',
 }
