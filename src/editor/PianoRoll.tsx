@@ -18,7 +18,7 @@ const stacked = (s: State = get()) => [...placed(s)].sort((a, b) => +(melodyOf(a
 /** What a new note needs to belong to the current melody. */
 const mine = () => (get().melody === 1 ? {} : { melody: get().melody })
 
-/** Each bar's rows: light slate for the chord (lightest for its root), slate for the rest of the key, black outside it. */
+/** Each bar's rows: light slate for the chord (lightest for its root), almost black for the rest of the key, black outside it. */
 const Grid = memo(function Grid({ width, end, step, chords, tonic, mode, lit }: { width: number; end: number; step: number; chords: (Chord | null)[]; tonic: number; mode: Mode; lit: boolean }) {
   const x = (t: number) => (t / end) * width
   const rows = [], lines = [], scales = chords.map((c) => scaleOver(tonic, mode, c))
