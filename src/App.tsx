@@ -8,7 +8,7 @@ import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import * as act from './editor/actions.ts'
-import { NOTES, ROWS } from './editor/colors.ts'
+import { chordColor, NOTES, ROWS } from './editor/colors.ts'
 import { ChordsPanel } from './editor/ChordsPanel.tsx'
 import { PianoRoll } from './editor/PianoRoll.tsx'
 import { Knob } from './editor/Knob.tsx'
@@ -137,14 +137,14 @@ export default function App() {
           <Pick beside label="Grid" value={String(s.step)} onChange={(v) => set({ step: +v })} options={STEPS} />
           <Pick beside label="Loop" value={s.loopMode} onChange={(v) => set({ loopMode: v as LoopMode, ...(v === 'follow' ? { range: [0, endOf(song)] as [number, number] } : {}) })}
             options={[['all', `All ${song.bars} bars`], ['follow', "Bar I'm editing"], ['range', 'Picked on ruler'], ['off', 'Off']]} />
-          <Toggle label="Show root notes" note="A lighter green for each chord's root." checked={s.showRoots} onChange={(showRoots) => set({ showRoots })} />
+          <Toggle label="Show root notes" note="A lighter shade for each chord's root." checked={s.showRoots} onChange={(showRoots) => set({ showRoots })} />
           <hr />
           <h2 className="font-semibold">Sound</h2>
           {([1, 2] as const).map((m) => <Pick beside key={m} label={`Melody ${m}`} before={<><Knob track={m} name={`Melody ${m}`} color={NOTES[m]} /><PartButton track={m} name={`Melody ${m}`} on={s.on[m]} /></>} value={s.sounds[m]} onChange={(v) => act.setSound(m, v as Instrument)} options={Object.entries(INSTRUMENTS).map(([k, i]) => [k, i.label])} />)}
           <Pick beside label="Chords" before={<><Knob track="chords" name="Chords" color="#7fb0e6" /><PartButton track="chords" name="Chords" on={s.on.chords} /></>} value={s.chordSound} onChange={(v) => act.setChordSound(v as ChordSound)} options={[['pad', PAD.label], ...Object.entries(INSTRUMENTS).map(([k, i]): [string, string] => [k, i.label])]} />
           <hr />
           <h2 className="font-semibold">Rules</h2>
-          <Toggle label="Snap to chords" note="Notes go to the nearest brighter green row." checked={rules.snap} onChange={act.setSnap} />
+          <Toggle label="Snap to chords" note="Notes go to the nearest colored row." checked={rules.snap} onChange={act.setSnap} />
           <Toggle label="Keep passing notes" note="Quick steps between two notes, like C D E." checked={rules.passing} disabled={!rules.snap} onChange={(passing) => rule({ passing })} />
           <Toggle label="Keep neighbor notes" note="Quick steps out and back, like C D C." checked={rules.neighbor} disabled={!rules.snap} onChange={(neighbor) => rule({ neighbor })} />
           <Pick beside label="Quick is" value={String(rules.quickest)} onChange={(v) => rule({ quickest: +v })} options={[[String(PPQ / 4), 'Up to 1/4 beat'], [String(PPQ / 2), 'Up to 1/2 beat'], [String((PPQ * 3) / 4), 'Up to 3/4 beat']]} />
@@ -152,8 +152,8 @@ export default function App() {
           <p className="text-sm" data-testid="why">{one ? explain(one, notes, ruleSong(song).blocks) : `Select one note (${cmd} click) to see why it is where it is.`}</p>
           <hr />
           <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs text-muted-foreground" aria-label="Colors">
-            {s.showRoots && <li className="flex items-center gap-2"><span className="h-3 w-5 shrink-0 rounded-sm" style={{ background: ROWS.root }} />Chord's root</li>}
-            <li className="flex items-center gap-2"><span className="h-3 w-5 shrink-0 rounded-sm" style={{ background: ROWS.chord }} />Chord notes</li>
+            {s.showRoots && <li className="flex items-center gap-2"><Swatches of="root" />Chord's root</li>}
+            <li className="flex items-center gap-2"><Swatches of="chord" />Chord notes</li>
             <li className="flex items-center gap-2"><span className="h-3 w-5 shrink-0 rounded-sm border border-white/15" style={{ background: ROWS.key }} />In the key</li>
             <li className="flex items-center gap-2"><span className="h-3 w-5 shrink-0 rounded-sm border border-white/15" style={{ background: ROWS.outside }} />Outside the key</li>
             <li className="col-span-2 flex items-center gap-2"><span className="flex h-3 w-5 shrink-0 items-center justify-end rounded-sm pr-0.5" style={{ background: NOTES[1] }}><span className="size-1.5 rounded-full bg-[#141519]" /></span>Dot: a free note, outside the rules</li>
@@ -167,4 +167,9 @@ export default function App() {
       </footer>
     </div>
   )
+}
+
+/** The four chord colors side by side, for the color key. */
+function Swatches({ of }: { of: 'root' | 'chord' }) {
+  return <span className="flex h-3 shrink-0 overflow-hidden rounded-sm">{[0, 1, 2, 3].map((i) => <span key={i} className="w-2.5" style={{ background: chordColor(i)[of] }} />)}</span>
 }

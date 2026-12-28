@@ -1,6 +1,15 @@
 /** The notes of melody 1 and melody 2. */
 export const NOTES = { 1: '#fa6d70', 2: '#d968ea' }
-/** The piano roll: FL Studio's slate green for the chord (lighter for its root), halfway from that to black for the rest of the key, black outside it. The lines
- *  are lighter than the dark rows, and stronger for beats. */
-export const ROWS = { root: '#65897d', chord: '#3c5850', key: '#1e2c28', outside: '#000000' }
+/** A color for each bar's chord: green, yellow, blue, purple, then round again. `name` is for the chord strip, `chord` its
+ *  rows in the piano roll, `root` the lighter rows of its root. */
+const CHORDS = [
+  { name: '#2bb8ae', chord: '#1d6f6a', root: '#2a9c94' },
+  { name: '#e0a526', chord: '#8f6a1d', root: '#c08f2a' },
+  { name: '#4a94e6', chord: '#285a92', root: '#3c7fc9' },
+  { name: '#a07be0', chord: '#5c4388', root: '#7f61b8' },
+]
+export const chordColor = (bar: number) => CHORDS[bar % CHORDS.length]
+/** The other rows: dark gray for the rest of the key, black outside it. */
+export const ROWS = { key: '#26282c', outside: '#000000' }
+/** Lighter than the dark rows, and stronger for beats. */
 export const LINES = { row: '#17181a', octave: '#3a3c41', step: '#2c2e32', beat: '#43464c' }
