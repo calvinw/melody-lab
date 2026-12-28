@@ -1,5 +1,5 @@
 import { useId, type CSSProperties, type ReactNode } from 'react'
-import { Brush, Download, Eraser, Keyboard, Magnet, Pencil, Play, Redo2, Shuffle, Square, SquareDashedMousePointer, Trash2, Undo2, Unlink, Volume2, VolumeX } from 'lucide-react'
+import { Brush, Download, Eraser, Keyboard, Magnet, Pencil, Play, Redo2, Shuffle, Square, SquareDashedMousePointer, Trash2, Undo2, Unlink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
@@ -51,12 +51,12 @@ function Toggle({ label, note, checked, disabled, onChange }: { label: string; n
     </div>
   )
 }
-/** Turns one part on or off. */
-function PartButton({ track, name, on, color }: { track: Track; name: string; on: boolean; color: string }) {
+/** Turns one part on or off: a circle, filled while the part is on. */
+function PartButton({ track, name, on }: { track: Track; name: string; on: boolean }) {
   return (
     <button type="button" aria-label={`${name} on`} aria-pressed={on} title={`${name} is ${on ? 'on. Click to turn it off.' : 'off. Click to turn it on.'}`} onClick={() => act.togglePart(track)}
-      className={`flex size-8 items-center justify-center rounded-md border outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 ${on ? 'border-transparent text-[#141519]' : 'border-input text-muted-foreground hover:bg-white/10 hover:text-foreground'}`} style={on ? { background: color } : undefined}>
-      {on ? <Volume2 /> : <VolumeX />}
+      className="group flex size-8 items-center justify-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <span className={`size-3.5 rounded-full border-2 border-[#c3c7d0] group-hover:border-white ${on ? 'bg-[#c3c7d0] group-hover:bg-white' : ''}`} />
     </button>
   )
 }
@@ -82,7 +82,6 @@ export default function App() {
     <div className="flex min-h-dvh flex-col gap-3 p-3 lg:h-dvh">
       <header className="flex flex-wrap items-end gap-x-3 gap-y-2">
         <h1 className="mr-2 self-center text-xl font-bold">Melody Lab</h1>
-        <KeyPicker />
         <Pick label="Length" className="w-24" value={String(song.bars)} onChange={(v) => act.setBars(+v as 4 | 8)} options={[['4', '4 bars'], ['8', '8 bars']]} />
         <div className="grid w-44 gap-1">
           <div className="flex justify-between text-xs text-muted-foreground"><span id="tempo">Tempo</span><span className="tabular-nums">{s.bpm} BPM</span></div>
@@ -125,14 +124,17 @@ export default function App() {
       <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_clamp(320px,var(--side),50vw)]" style={{ '--side': `${s.side}px` } as CSSProperties}>
         <div className="h-[65dvh] min-h-0 lg:h-auto"><PianoRoll /></div>
         <div className="relative min-h-0"><SideHandle /><aside className="flex h-full flex-col gap-2.5 overflow-auto rounded-lg border border-white/10 bg-card p-4" aria-label="Settings">
+          <h2 className="font-semibold">Key and chords</h2>
+          <KeyPicker />
+          <hr />
           <h2 className="font-semibold">Editing</h2>
           <Pick beside label="Grid" value={String(s.step)} onChange={(v) => set({ step: +v })} options={STEPS} />
           <Pick beside label="Loop" value={s.loopMode} onChange={(v) => set({ loopMode: v as LoopMode, ...(v === 'follow' ? { range: [0, endOf(song)] as [number, number] } : {}) })}
             options={[['all', `All ${song.bars} bars`], ['follow', "Bar I'm editing"], ['range', 'Picked on ruler'], ['off', 'Off']]} />
           <hr />
           <h2 className="font-semibold">Sound</h2>
-          {([1, 2] as const).map((m) => <Pick beside key={m} label={`Melody ${m}`} after={<><Knob track={m} name={`Melody ${m}`} color={NOTES[m]} /><PartButton track={m} name={`Melody ${m}`} color={NOTES[m]} on={s.on[m]} /></>} value={s.sounds[m]} onChange={(v) => act.setSound(m, v as Instrument)} options={Object.entries(INSTRUMENTS).map(([k, i]) => [k, i.label])} />)}
-          <Pick beside label="Chords" after={<><Knob track="chords" name="Chords" color="#7fb0e6" /><PartButton track="chords" name="Chords" color="#7fb0e6" on={s.on.chords} /></>} value={s.chordSound} onChange={(v) => act.setChordSound(v as ChordSound)} options={[['pad', PAD.label], ...Object.entries(INSTRUMENTS).map(([k, i]): [string, string] => [k, i.label])]} />
+          {([1, 2] as const).map((m) => <Pick beside key={m} label={`Melody ${m}`} after={<><Knob track={m} name={`Melody ${m}`} color={NOTES[m]} /><PartButton track={m} name={`Melody ${m}`} on={s.on[m]} /></>} value={s.sounds[m]} onChange={(v) => act.setSound(m, v as Instrument)} options={Object.entries(INSTRUMENTS).map(([k, i]) => [k, i.label])} />)}
+          <Pick beside label="Chords" after={<><Knob track="chords" name="Chords" color="#7fb0e6" /><PartButton track="chords" name="Chords" on={s.on.chords} /></>} value={s.chordSound} onChange={(v) => act.setChordSound(v as ChordSound)} options={[['pad', PAD.label], ...Object.entries(INSTRUMENTS).map(([k, i]): [string, string] => [k, i.label])]} />
           <hr />
           <h2 className="font-semibold">Rules</h2>
           <Toggle label="Snap to chords" note="Notes go to the nearest red row." checked={rules.snap} onChange={act.setSnap} />
