@@ -83,11 +83,6 @@ export default function App() {
     <div className="flex min-h-dvh flex-col gap-3 p-3 lg:h-dvh">
       <header className="flex flex-wrap items-end gap-x-3 gap-y-2">
         <h1 className="mr-2 self-center text-xl font-bold">Melody Lab</h1>
-        <Pick label="Length" className="w-24" value={String(song.bars)} onChange={(v) => act.setBars(+v as 4 | 8)} options={[['4', '4 bars'], ['8', '8 bars']]} />
-        <div className="grid w-44 gap-1">
-          <div className="flex justify-between text-xs text-muted-foreground"><span id="tempo">Tempo</span><span className="tabular-nums">{s.bpm} BPM</span></div>
-          <div className="flex h-8 items-center"><Slider aria-labelledby="tempo" min={50} max={180} step={1} value={[s.bpm]} onValueChange={([bpm]) => set({ bpm })} /></div>
-        </div>
         <div className="ml-auto flex gap-2">
           <Dialog>
             <DialogTrigger asChild><Button variant="secondary"><Keyboard />Shortcuts</Button></DialogTrigger>
@@ -130,6 +125,14 @@ export default function App() {
           </Tabs.List>
           <Tabs.Content value="chords" className="flex flex-col gap-2.5 outline-none"><ChordsPanel /></Tabs.Content>
           <Tabs.Content value="settings" className="flex flex-col gap-2.5 outline-none">
+          <h2 className="font-semibold">Song</h2>
+          <Pick beside label="Length" value={String(song.bars)} onChange={(v) => act.setBars(+v as 4 | 8)} options={[['4', '4 bars'], ['8', '8 bars']]} />
+          <div className="grid h-8 grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-2 text-sm">
+            <span id="tempo" className="font-medium">Tempo</span>
+            <Slider aria-labelledby="tempo" min={50} max={180} step={1} value={[s.bpm]} onValueChange={([bpm]) => set({ bpm })} />
+            <span className="w-16 text-right text-muted-foreground tabular-nums">{s.bpm} BPM</span>
+          </div>
+          <hr />
           <h2 className="font-semibold">Editing</h2>
           <Pick beside label="Grid" value={String(s.step)} onChange={(v) => set({ step: +v })} options={STEPS} />
           <Pick beside label="Loop" value={s.loopMode} onChange={(v) => set({ loopMode: v as LoopMode, ...(v === 'follow' ? { range: [0, endOf(song)] as [number, number] } : {}) })}
