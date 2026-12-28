@@ -102,7 +102,6 @@ export default function App() {
             {([1, 2] as const).map((m) => <ToggleGroupItem key={m} value={String(m)} aria-label={`Melody ${m}`} title={`Draw in melody ${m}, or give it the selected notes (${m})`} className="gap-1.5 data-[state=on]:bg-foreground data-[state=on]:text-background"><span className="size-3 rounded-sm" style={{ background: NOTES[m] }} />{m}</ToggleGroupItem>)}
           </ToggleGroup>
         </div>
-        <Pick label="Hear" className="w-30" value={String(s.hear)} onChange={(v) => set({ hear: +v as State['hear'] })} options={[['0', 'Both'], ['1', 'Melody 1'], ['2', 'Melody 2']]} />
         <Pick label="Grid" className="w-26" value={String(s.step)} onChange={(v) => set({ step: +v })} options={STEPS} />
         <Pick label="Loop" className="w-40" value={s.loopMode} onChange={(v) => set({ loopMode: v as LoopMode, ...(v === 'follow' ? { range: [0, endOf(song)] as [number, number] } : {}) })}
           options={[['all', `All ${song.bars} bars`], ['follow', "Bar I'm editing"], ['range', 'Picked on ruler'], ['off', 'Off']]} />
@@ -131,6 +130,7 @@ export default function App() {
             <li className="flex items-center gap-2"><span className="flex h-3 w-6 items-center justify-end rounded-sm pr-0.5" style={{ background: NOTES[1] }}><span className="size-1.5 rounded-full bg-[#141519]" /></span>Dot: a free note, outside the rules</li>
           </ul>
           <hr />
+          <Pick label="Hear" value={String(s.hear)} onChange={(v) => set({ hear: +v as State['hear'] })} options={[['0', 'Both melodies'], ['1', 'Melody 1 only'], ['2', 'Melody 2 only']]} />
           {([1, 2] as const).map((m) => <Pick key={m} label={`Melody ${m} sound`} value={s.sounds[m]} onChange={(v) => act.setSound(m, v as Instrument)} options={Object.entries(INSTRUMENTS).map(([k, i]) => [k, i.label])} />)}
           <Toggle label="Play the chords" checked={s.chordsOn} onChange={(chordsOn) => set({ chordsOn })} />
           <Pick label="Chord sound" value={s.chordSound} onChange={(v) => act.setChordSound(v as ChordSound)} options={[['pad', PAD.label], ...Object.entries(INSTRUMENTS).map(([k, i]): [string, string] => [k, i.label])]} />
