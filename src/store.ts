@@ -15,11 +15,10 @@ export interface State {
   bpm: number
   step: number
   feel: Feel
-  chordsOn: boolean
   /** the melody new notes go to */
   melody: Melody
-  /** what is soloed; with nothing soloed, everything sounds */
-  solo: Track[]
+  /** which parts sound */
+  on: Record<Track, boolean>
   /** the knobs, 0 to 1 */
   volume: Record<Track, number>
   sounds: Record<Melody, Instrument>
@@ -51,11 +50,13 @@ const KEY = 'melody-lab-1'
 const saved = (): Partial<State> => {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? '{}')
+    // before each part had its own button, only the chords could be switched off
+    s.on ??= { 1: true, 2: true, chords: s.chordsOn ?? true }
     return Array.isArray(s.song?.notes) && Array.isArray(s.song?.chords) ? s : {}
   } catch { return {} }
 }
 let state: State = {
-  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', chordsOn: true, melody: 1, solo: [], volume: { 1: VOLUME, 2: VOLUME, chords: VOLUME }, sounds: { 1: 'epiano', 2: 'flute' }, chordSound: 'pad', side: SIDE,
+  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', melody: 1, on: { 1: true, 2: true, chords: true }, volume: { 1: VOLUME, 2: VOLUME, chords: VOLUME }, sounds: { 1: 'epiano', 2: 'flute' }, chordSound: 'pad', side: SIDE,
   loopMode: 'all', range: [0, BAR], tool: 'draw', lastLen: PPQ, ...saved(),
   selected: new Set(), playing: false, trace: false, message: '',
 }
@@ -119,8 +120,6 @@ export function redo() {
   goTo(step, 'Redone.')
 }
 
-/** Whether a track sounds. A solo wins over the switch that silences the chords. */
-export const audible = (track: Track, s: State = state) => (s.solo.length ? s.solo.includes(track) : track !== 'chords' || s.chordsOn)
 export const endOf = (s: SongState) => s.bars * BAR
 export const ruleSong = (s: SongState): Song => ({ tonic: s.tonic, mode: s.mode, blocks: toBlocks(s.chords) })
 /** Notes past the last bar wait out of sight, in case the song goes back to eight bars. */

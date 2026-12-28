@@ -1,5 +1,5 @@
 import { useId, type CSSProperties, type ReactNode } from 'react'
-import { Brush, Download, Eraser, Keyboard, Magnet, Pencil, Play, Redo2, Shuffle, Square, SquareDashedMousePointer, Trash2, Undo2, Unlink } from 'lucide-react'
+import { Brush, Download, Eraser, Keyboard, Magnet, Pencil, Play, Redo2, Shuffle, Square, SquareDashedMousePointer, Trash2, Undo2, Unlink, Volume2, VolumeX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
@@ -51,11 +51,13 @@ function Toggle({ label, note, checked, disabled, onChange }: { label: string; n
     </div>
   )
 }
-/** As in a DAW: S plays only the soloed tracks, one or several. */
-function Solo({ track, name, on }: { track: Track; name: string; on: boolean }) {
+/** Turns one part on or off. */
+function PartButton({ track, name, on, color }: { track: Track; name: string; on: boolean; color: string }) {
   return (
-    <button type="button" aria-label={`Solo ${name}`} aria-pressed={on} title={on ? `Stop soloing ${name}` : `Solo ${name}`} onClick={() => act.toggleSolo(track)}
-      className={`size-8 rounded-md border text-sm font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring ${on ? 'border-[#ffd23f] bg-[#ffd23f] text-[#141519]' : 'border-input text-muted-foreground hover:bg-white/10 hover:text-foreground'}`}>S</button>
+    <button type="button" aria-label={`${name} on`} aria-pressed={on} title={`${name} is ${on ? 'on. Click to turn it off.' : 'off. Click to turn it on.'}`} onClick={() => act.togglePart(track)}
+      className={`flex size-8 items-center justify-center rounded-md border outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 ${on ? 'border-transparent text-[#141519]' : 'border-input text-muted-foreground hover:bg-white/10 hover:text-foreground'}`} style={on ? { background: color } : undefined}>
+      {on ? <Volume2 /> : <VolumeX />}
+    </button>
   )
 }
 const span = (s: State) => {
@@ -129,9 +131,8 @@ export default function App() {
             options={[['all', `All ${song.bars} bars`], ['follow', "Bar I'm editing"], ['range', 'Picked on ruler'], ['off', 'Off']]} />
           <hr />
           <h2 className="font-semibold">Sound</h2>
-          {([1, 2] as const).map((m) => <Pick beside key={m} label={`Melody ${m}`} after={<><Knob track={m} name={`Melody ${m}`} color={NOTES[m]} /><Solo track={m} name={`melody ${m}`} on={s.solo.includes(m)} /></>} value={s.sounds[m]} onChange={(v) => act.setSound(m, v as Instrument)} options={Object.entries(INSTRUMENTS).map(([k, i]) => [k, i.label])} />)}
-          <Pick beside label="Chords" after={<><Knob track="chords" name="Chords" color="#7fb0e6" /><Solo track="chords" name="the chords" on={s.solo.includes('chords')} /></>} value={s.chordSound} onChange={(v) => act.setChordSound(v as ChordSound)} options={[['pad', PAD.label], ...Object.entries(INSTRUMENTS).map(([k, i]): [string, string] => [k, i.label])]} />
-          <Toggle label="Play the chords" checked={s.chordsOn} onChange={(chordsOn) => set({ chordsOn })} />
+          {([1, 2] as const).map((m) => <Pick beside key={m} label={`Melody ${m}`} after={<><Knob track={m} name={`Melody ${m}`} color={NOTES[m]} /><PartButton track={m} name={`Melody ${m}`} color={NOTES[m]} on={s.on[m]} /></>} value={s.sounds[m]} onChange={(v) => act.setSound(m, v as Instrument)} options={Object.entries(INSTRUMENTS).map(([k, i]) => [k, i.label])} />)}
+          <Pick beside label="Chords" after={<><Knob track="chords" name="Chords" color="#7fb0e6" /><PartButton track="chords" name="Chords" color="#7fb0e6" on={s.on.chords} /></>} value={s.chordSound} onChange={(v) => act.setChordSound(v as ChordSound)} options={[['pad', PAD.label], ...Object.entries(INSTRUMENTS).map(([k, i]): [string, string] => [k, i.label])]} />
           <hr />
           <h2 className="font-semibold">Rules</h2>
           <Toggle label="Snap to chords" note="Notes go to the nearest red row." checked={rules.snap} onChange={act.setSnap} />
