@@ -18,7 +18,7 @@ const stacked = (s: State = get()) => [...placed(s)].sort((a, b) => +(melodyOf(a
 /** What a new note needs to belong to the current melody. */
 const mine = () => (get().melody === 1 ? {} : { melody: get().melody })
 
-/** Each bar's rows: light slate for the chord (lightest for its root), almost black for the rest of the key, black outside it. */
+/** Each bar's rows: white for the chord (off-white for its root), almost black for the rest of the key, black outside it. */
 const Grid = memo(function Grid({ width, end, step, chords, tonic, mode, lit }: { width: number; end: number; step: number; chords: (Chord | null)[]; tonic: number; mode: Mode; lit: boolean }) {
   const x = (t: number) => (t / end) * width
   const rows = [], lines = [], scales = chords.map((c) => scaleOver(tonic, mode, c))
@@ -305,16 +305,21 @@ export function PianoRoll() {
                 const on = s.selected.has(n.id), w = Math.max(4, x(n.len) - 1.5)
                 return (
                   <g key={n.id} data-note={n.id} data-key={n.key} data-why={n.why} data-melody={melodyOf(n)}>
+                    {on && <rect x={x(n.start) + 1} y={yOf(n.key) + 1} width={w} height={ROW - 2} rx={3} fill="none" stroke="#000" strokeWidth={5} />}
                     <rect x={x(n.start) + 1} y={yOf(n.key) + 1} width={w} height={ROW - 2} rx={3} fill={NOTES[melodyOf(n)]} stroke={on ? '#fff' : '#141519'} strokeWidth={on ? 2 : 1} />
                     {n.why === 'free' && <circle cx={x(n.start) + w - 5} cy={yOf(n.key) + ROW / 2} r={2.5} fill="#141519" pointerEvents="none" />}
                     {w > 24 && <text x={x(n.start) + 6} y={yOf(n.key) + 13} fontSize={11} fontWeight={600} fill="#141519" pointerEvents="none">{noteName(n.key)}</text>}
                   </g>
                 )
               })}
-              {s.trace && s.rules.snap && notes.filter((n) => n.drawn !== n.key).map((n) => <rect key={`t${n.id}`} data-trace={n.drawn} x={x(n.start) + 1.5} y={yOf(n.drawn) + 1.5} width={Math.max(4, x(n.len) - 3)} height={ROW - 3} rx={3} fill="none" stroke="#fff" strokeOpacity={0.85} strokeDasharray="4 3" pointerEvents="none" />)}
+              {s.trace && s.rules.snap && notes.filter((n) => n.drawn !== n.key).map((n) => {
+                const at = { x: x(n.start) + 1.5, y: yOf(n.drawn) + 1.5, width: Math.max(4, x(n.len) - 3), height: ROW - 3, rx: 3, fill: 'none', pointerEvents: 'none' as const }
+                // black under white dashes, to show on any row
+                return <g key={`t${n.id}`} data-trace={n.drawn}><rect {...at} stroke="#000" strokeWidth={1.5} /><rect {...at} stroke="#fff" strokeDasharray="4 3" /></g>
+              })}
               {box && <rect x={box.x} y={box.y} width={box.w} height={box.h} fill="#7fb0e6" fillOpacity={0.15} stroke="#7fb0e6" />}
             </svg>
-            <div ref={head} className="pointer-events-none absolute inset-y-0 left-0 w-0.5 bg-white opacity-0" data-testid="playhead" />
+            <div ref={head} className="pointer-events-none absolute inset-y-0 left-0 w-0.5 bg-white opacity-0 shadow-[0_0_0_1px_#000]" data-testid="playhead" />
           </div>
         </div>
       </div>
