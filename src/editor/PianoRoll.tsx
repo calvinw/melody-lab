@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointer } from 'react'
 import { position, preview } from '../player.ts'
 import { applyRules } from '../rules/rules.ts'
-import { BAR, inChord, keyLabel, melodyOf, noteName, pc, PPQ, scaleOver, type Chord, type Mode, type Note } from '../rules/theory.ts'
+import { BAR, chordNotes, inChord, keyLabel, melodyOf, noteName, pc, PPQ, scaleOver, type Chord, type Mode, type Note } from '../rules/theory.ts'
 import { endOf, get, hold, holding, live, loopOf, placed, release, ruleSong, set, useStore, workAt, type State } from '../store.ts'
 import { LINES, NOTES, ROWS } from './colors.ts'
 import { ChordPicker } from './ChordPicker.tsx'
@@ -18,7 +18,7 @@ const stacked = (s: State = get()) => [...placed(s)].sort((a, b) => +(melodyOf(a
 /** What a new note needs to belong to the current melody. */
 const mine = () => (get().melody === 1 ? {} : { melody: get().melody })
 
-/** Each bar's rows: slate green for the chord (lighter for its root), almost black for the rest of the key, black outside it. */
+/** Each bar's rows: slate green for the chord (lighter for its root), dark green for the rest of the key, black outside it. */
 const Grid = memo(function Grid({ width, end, step, chords, tonic, mode, lit }: { width: number; end: number; step: number; chords: (Chord | null)[]; tonic: number; mode: Mode; lit: boolean }) {
   const x = (t: number) => (t / end) * width
   const rows = [], lines = [], scales = chords.map((c) => scaleOver(tonic, mode, c))
@@ -50,7 +50,9 @@ export function PianoRoll() {
   const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
   const pressed = useRef<(number | null)[]>([]) // the notes under the last two presses, for the double click
   const { song } = s, end = endOf(song), notes = stacked(s), loop = loopOf(s)
-  const width = Math.max(song.bars * 130, room - KEYS)
+  // wide enough for the names of a chord's notes beside it
+  const narrowest = song.chords.some((c) => c && chordNotes(c).length > 3) ? 172 : 130
+  const width = Math.max(song.bars * narrowest, room - KEYS)
   const x = (t: number) => (t / end) * width
 
   useLayoutEffect(() => {

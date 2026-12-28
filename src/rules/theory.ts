@@ -14,6 +14,8 @@ export interface Note { id: number; start: number; len: number; key: number; fre
 export const melodyOf = (n: { melody?: Melody }): Melody => n.melody ?? 1
 
 export const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
+/** The names of a chord's notes, from its root up. */
+export const chordNotes = (c: Chord) => CHORD_TYPES[c.type].tones.map((t) => NAMES[(c.root + t) % 12])
 export const CHORD_TYPES: Record<ChordType, { tones: number[]; label: string }> = {
   '': { tones: [0, 4, 7], label: 'major' },
   m: { tones: [0, 3, 7], label: 'minor' },
