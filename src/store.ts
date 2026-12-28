@@ -7,6 +7,7 @@ import { BAR, buildChords, PPQ, PROGRESSIONS, toBlocks, type Chord, type Melody,
 
 export interface SongState { tonic: number; mode: Mode; progression: string; bars: 4 | 8; chords: (Chord | null)[]; notes: Note[] }
 export type Tool = 'draw' | 'paint' | 'erase' | 'select'
+export type Tab = 'settings' | 'chords'
 export type Track = Melody | 'chords'
 export type LoopMode = 'all' | 'follow' | 'range' | 'off'
 export interface State {
@@ -17,7 +18,9 @@ export interface State {
   feel: Feel
   /** the melody new notes go to */
   melody: Melody
-  /** which parts sound */
+  /** the sidebar's open tab */
+  tab: Tab
+  /** which parts sound; all of them each time the page opens */
   on: Record<Track, boolean>
   /** the knobs, 0 to 1 */
   volume: Record<Track, number>
@@ -50,15 +53,13 @@ const KEY = 'melody-lab-1'
 const saved = (): Partial<State> => {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? '{}')
-    // before each part had its own button, only the chords could be switched off
-    s.on ??= { 1: true, 2: true, chords: s.chordsOn ?? true }
     return Array.isArray(s.song?.notes) && Array.isArray(s.song?.chords) ? s : {}
   } catch { return {} }
 }
 let state: State = {
-  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', melody: 1, on: { 1: true, 2: true, chords: true }, volume: { 1: VOLUME, 2: VOLUME, chords: VOLUME }, sounds: { 1: 'epiano', 2: 'flute' }, chordSound: 'pad', side: SIDE,
+  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', melody: 1, tab: 'settings', volume: { 1: VOLUME, 2: VOLUME, chords: VOLUME }, sounds: { 1: 'epiano', 2: 'flute' }, chordSound: 'pad', side: SIDE,
   loopMode: 'all', range: [0, BAR], tool: 'draw', lastLen: PPQ, ...saved(),
-  selected: new Set(), playing: false, trace: false, message: '',
+  on: { 1: true, 2: true, chords: true }, selected: new Set(), playing: false, trace: false, message: '',
 }
 /** Undo brings back the snap switch too, so undoing a snap shows the notes as they were laid down. */
 interface Step { song: SongState; snap: boolean }
@@ -75,7 +76,7 @@ export function set(change: Partial<State>) {
   listeners.forEach((l) => l())
 }
 function save() {
-  const { selected: _s, playing: _p, trace: _t, message: _m, ...keep } = state
+  const { on: _o, selected: _s, playing: _p, trace: _t, message: _m, ...keep } = state
   try { localStorage.setItem(KEY, JSON.stringify(keep)) } catch { /* private window: nothing is kept */ }
 }
 window.addEventListener('pagehide', save)

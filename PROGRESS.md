@@ -11,7 +11,7 @@ and separate from this project.
 ## What works now
 
 **Song:** 4 or 8 bars, any major or minor key, a choice of progressions, or your own chord in each bar. Key and
-progression are picked in one panel, which shows the real chord names and stays open while the song plays. Tempo, MIDI
+progression have their own tab in the sidebar, which shows the real chord names. Tempo, MIDI
 export.
 
 **Looping:** all bars, the bar being edited, a stretch picked on the ruler, or off. Drag across the bar numbers for a new
@@ -24,7 +24,7 @@ redo. Keys follow LYNX SHARE and FL Studio (the Shortcuts button lists them). Wo
 own color, its own MIDI track, and its own instrument: electric piano, flute, clarinet, guitar, soft
 synth, super saw, synth pluck, acid, chip, glass bell, organ or strings. The chords
 have a warm pad or any of the same. Each melody and the chords have an on/off button
-and a volume knob. Random melody fills only the current one.
+and a volume knob; all are on when the page opens. Random melody fills only the current one.
 
 **Row colors:** bright red is the chord's root, dark red its other notes, grey the rest of the key, nearly black
 outside the key. Notes are colored by melody.

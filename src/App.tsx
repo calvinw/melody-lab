@@ -1,5 +1,6 @@
 import { useId, type CSSProperties, type ReactNode } from 'react'
 import { Brush, Download, Eraser, Keyboard, Magnet, Pencil, Play, Redo2, Shuffle, Square, SquareDashedMousePointer, Trash2, Undo2, Unlink } from 'lucide-react'
+import { Tabs } from 'radix-ui'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
@@ -8,7 +9,7 @@ import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import * as act from './editor/actions.ts'
 import { NOTES, ROWS } from './editor/colors.ts'
-import { KeyPicker } from './editor/KeyPicker.tsx'
+import { ChordsPanel } from './editor/ChordsPanel.tsx'
 import { PianoRoll } from './editor/PianoRoll.tsx'
 import { Knob } from './editor/Knob.tsx'
 import { Pick } from './editor/Pick.tsx'
@@ -20,7 +21,7 @@ import type { Feel } from './rules/generate.ts'
 import { explain } from './rules/explain.ts'
 import type { Rules } from './rules/rules.ts'
 import { BAR, PPQ, type Melody } from './rules/theory.ts'
-import { canRedo, canUndo, endOf, loopOf, placed, redo, ruleSong, set, undo, useStore, type LoopMode, type State, type Tool, type Track } from './store.ts'
+import { canRedo, canUndo, endOf, loopOf, placed, redo, ruleSong, set, undo, useStore, type LoopMode, type State, type Tab, type Tool, type Track } from './store.ts'
 
 const cmd = /Mac|iP(hone|ad)/.test(navigator.userAgent) ? '⌘' : 'Ctrl+'
 const TOOLS: [Tool, string, string, ReactNode][] = [
@@ -55,7 +56,7 @@ function Toggle({ label, note, checked, disabled, onChange }: { label: string; n
 function PartButton({ track, name, on }: { track: Track; name: string; on: boolean }) {
   return (
     <button type="button" aria-label={`${name} on`} aria-pressed={on} title={`${name} is ${on ? 'on. Click to turn it off.' : 'off. Click to turn it on.'}`} onClick={() => act.togglePart(track)}
-      className="group flex size-8 items-center justify-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      className="group flex size-8 items-center justify-center rounded-md border border-input outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-ring">
       <span className={`size-3.5 rounded-full border-2 border-[#c3c7d0] group-hover:border-white ${on ? 'bg-[#c3c7d0] group-hover:bg-white' : ''}`} />
     </button>
   )
@@ -123,10 +124,12 @@ export default function App() {
 
       <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_clamp(320px,var(--side),50vw)]" style={{ '--side': `${s.side}px` } as CSSProperties}>
         <div className="h-[65dvh] min-h-0 lg:h-auto"><PianoRoll /></div>
-        <div className="relative min-h-0"><SideHandle /><aside className="flex h-full flex-col gap-2.5 overflow-auto rounded-lg border border-white/10 bg-card p-4" aria-label="Settings">
-          <h2 className="font-semibold">Key and chords</h2>
-          <KeyPicker />
-          <hr />
+        <div className="relative min-h-0"><SideHandle /><Tabs.Root asChild value={s.tab} onValueChange={(tab) => set({ tab: tab as Tab })}><aside className="flex h-full flex-col gap-2.5 overflow-auto rounded-lg border border-white/10 bg-card p-4" aria-label="Settings">
+          <Tabs.List className="grid shrink-0 grid-cols-2 rounded-md border border-white/10 bg-background p-0.5" aria-label="Sidebar">
+            {([['settings', 'Settings'], ['chords', 'Chords']] as const).map(([t, name]) => <Tabs.Trigger key={t} value={t} className="rounded-sm py-1 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:bg-foreground data-[state=active]:text-background">{name}</Tabs.Trigger>)}
+          </Tabs.List>
+          <Tabs.Content value="chords" className="flex flex-col gap-2.5 outline-none"><ChordsPanel /></Tabs.Content>
+          <Tabs.Content value="settings" className="flex flex-col gap-2.5 outline-none">
           <h2 className="font-semibold">Editing</h2>
           <Pick beside label="Grid" value={String(s.step)} onChange={(v) => set({ step: +v })} options={STEPS} />
           <Pick beside label="Loop" value={s.loopMode} onChange={(v) => set({ loopMode: v as LoopMode, ...(v === 'follow' ? { range: [0, endOf(song)] as [number, number] } : {}) })}
@@ -151,7 +154,8 @@ export default function App() {
             <li className="flex items-center gap-2"><span className="h-3 w-5 shrink-0 rounded-sm border border-white/15" style={{ background: ROWS.outside }} />Outside the key</li>
             <li className="col-span-2 flex items-center gap-2"><span className="flex h-3 w-5 shrink-0 items-center justify-end rounded-sm pr-0.5" style={{ background: NOTES[1] }}><span className="size-1.5 rounded-full bg-[#141519]" /></span>Dot: a free note, outside the rules</li>
           </ul>
-        </aside></div>
+          </Tabs.Content>
+        </aside></Tabs.Root></div>
       </main>
       <footer className="flex flex-wrap justify-between gap-x-6 text-sm text-muted-foreground">
         <p role="status">{s.message || `${notes.length} notes, ${steps} of them passing or neighbor notes.${s.selected.size ? ` ${s.selected.size} selected.` : ''}`}</p>
