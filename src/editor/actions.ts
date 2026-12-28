@@ -1,5 +1,5 @@
 // Everything a key or a button can do.
-import { stop, preview, previewChord } from '../player.ts'
+import { hear, stop, preview, previewChord } from '../player.ts'
 import { chordProgram, INSTRUMENTS, type ChordSound, type Instrument } from '../instruments.ts'
 import { midiFile } from '../midi.ts'
 import type { Placed } from '../rules/rules.ts'
@@ -59,7 +59,7 @@ export function pitch(dir: 1 | -1, octave: boolean) {
   edit({ notes: [...(octave ? move(near, shown(), ids, 0, 12 * dir, endOf(song)) : nudgePitch(near, ids, dir, ruleSong(song), rules)), ...far] })
   leaveGhosts(before)
   const first = placed().find((n) => ids.has(n.id))
-  if (first) preview(first.key, melodyOf(first))
+  if (first) hear(first.key, melodyOf(first))
 }
 /** Leaves a ghost, which fades out, where each note was that now sounds at another pitch. */
 function leaveGhosts(before: Placed[]) {
@@ -78,7 +78,7 @@ export function moveMelody(dir: 1 | -1, octave: boolean) {
   leaveGhosts(before)
   const keys = mine().map((n) => n.key)
   set({ reveal: [Math.min(...keys), Math.max(...keys)] })
-  preview(keys[0], melody)
+  hear(keys[0], melody)
 }
 /** On: the notes go to the chords, with outlines where they were. Off: they stay where they are. Either is one undo step. */
 export function setSnap(snap: boolean) {
@@ -112,7 +112,7 @@ export function chooseMelody(melody: Melody) {
 /** Changes a melody's sound, and plays a note of it when the song is stopped. */
 export function setSound(melody: Melody, sound: Instrument) {
   set({ sounds: { ...get().sounds, [melody]: sound } })
-  preview(placed().find((n) => melodyOf(n) === melody)?.key ?? 72, melody)
+  if (!get().playing) preview(placed().find((n) => melodyOf(n) === melody)?.key ?? 72, melody)
 }
 export const togglePart = (track: Track) => set({ on: { ...get().on, [track]: !get().on[track] } })
 export function setChordSound(chordSound: ChordSound) {

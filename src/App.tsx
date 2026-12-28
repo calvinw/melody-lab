@@ -148,6 +148,7 @@ export default function App() {
           <Pick beside label="Grid" value={String(s.step)} onChange={(v) => set({ step: +v })} options={STEPS} />
           <Pick beside label="Loop" value={s.loopMode} onChange={(v) => set({ loopMode: v as LoopMode, ...(v === 'follow' ? { range: [0, endOf(song)] as [number, number] } : {}) })}
             options={[['all', `All ${song.bars} bars`], ['follow', "Bar I'm editing"], ['range', 'Picked on ruler'], ['off', 'Off']]} />
+          <Toggle label="Hear notes as you edit" note="Plays each note you draw or move." checked={s.hearEdits} onChange={(hearEdits) => set({ hearEdits })} />
           <Toggle label="Show root notes" note="A lighter shade for each chord's root." checked={s.showRoots} onChange={(showRoots) => set({ showRoots })} />
           <hr />
           <h2 className="font-semibold">Sound</h2>

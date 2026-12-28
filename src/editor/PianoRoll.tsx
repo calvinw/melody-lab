@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointer, type ReactNode } from 'react'
-import { position, preview } from '../player.ts'
+import { hear, position, preview } from '../player.ts'
 import { applyRules } from '../rules/rules.ts'
 import { BAR, chordNotes, inChord, keyLabel, LOW, melodyOf, noteName, pc, PPQ, scaleOver, TOP, type Chord, type Mode, type Note } from '../rules/theory.ts'
 import { endOf, get, hold, holding, live, loopOf, placed, release, ruleSong, set, useStore, workAt, type State } from '../store.ts'
@@ -128,7 +128,7 @@ export function PianoRoll() {
       if (placed().some((n) => melodyOf(n) === get().melody && n.key === lands && n.start < start + note.len && n.start + n.len > start)) continue
       live([...now.notes, note], workAt(start))
       const n = placed().find((o) => o.id === note.id)
-      if (n) preview(n.key)
+      if (n) hear(n.key)
     }
   }
 
@@ -168,7 +168,7 @@ export function PianoRoll() {
         return
       }
       set({ ...pick, message: '' })
-      preview(hit.n.key, melodyOf(hit.n))
+      hear(hit.n.key, melodyOf(hit.n))
       gesture.current = { kind: 'move', notes: st.song.notes, ids, shown: shown(), tick: at.tick, row: at.row, heard: hit.n.key, armed: !e.shiftKey }
       return
     }
@@ -182,7 +182,7 @@ export function PianoRoll() {
     const next = [...st.song.notes, { id, start, len: Math.min(st.lastLen, end - start), key: at.row, free: e.shiftKey, ...mine() }]
     live(next, { selected: new Set(), ...workAt(start) })
     const key = placed().find((n) => n.id === id)!.key
-    preview(key)
+    hear(key)
     gesture.current = { kind: 'move', notes: next, ids: new Set([id]), shown: new Map([[id, at.row]]), tick: start, row: at.row, heard: key, armed: true }
   }
 
@@ -217,7 +217,7 @@ export function PianoRoll() {
       const next = e.shiftKey && g.armed ? moved.map((n) => (g.ids.has(n.id) && !n.free ? { ...n, key: at.row === g.row ? g.shown.get(n.id)! : n.key, free: true } : n)) : moved
       live(next, workAt(next.find((n) => g.ids.has(n.id))!.start))
       const now = placed().find((n) => g.ids.has(n.id))
-      if (now && now.key !== g.heard) { g.heard = now.key; preview(now.key, melodyOf(now)) }
+      if (now && now.key !== g.heard) { g.heard = now.key; hear(now.key, melodyOf(now)) }
     } else {
       if (!g.moved && Math.hypot(at.px - g.x, at.py - g.y) < 4) return
       g.moved = true

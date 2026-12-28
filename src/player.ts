@@ -57,11 +57,18 @@ export function previewChord() {
   out.connect(speakers!)
   playChord(chord, chordSound, c.currentTime + 0.005, 0.9, chordSound === 'pad' ? softener(c, out) : out)
 }
-/** One short note, to hear a pitch while drawing. */
+let last: GainNode | null = null
+/** One short note, over the song if it is playing. It cuts off the one before, so a quick drag doesn't pile up. */
 export function preview(key: number, melody: Melody = get().melody) {
-  if (run) return
-  const c = context()
-  playNote(c, get().sounds[melody], key, c.currentTime + 0.005, 0.22, speakers!, loud(melody))
+  const c = context(), out = c.createGain()
+  last?.gain.setTargetAtTime(0, c.currentTime, 0.015)
+  last = out
+  out.connect(speakers!)
+  playNote(c, get().sounds[melody], key, c.currentTime + 0.005, 0.4, out, loud(melody))
+}
+/** The same for a note being drawn or moved, unless that is switched off. */
+export function hear(key: number, melody?: Melody) {
+  if (get().hearEdits) preview(key, melody)
 }
 export function stop() {
   if (!run) return

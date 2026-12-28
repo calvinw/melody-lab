@@ -26,6 +26,8 @@ synth, super saw, synth pluck, acid, chip, glass bell, organ or strings. The cho
 have a warm pad or any of the same. Each melody and the chords have an on/off button
 and a volume knob; all are on when the page opens. Random melody fills only the current one.
 
+**Hearing edits:** a note sounds as it is drawn or moved, during playback too. Hear notes as you edit switches this off.
+
 **Row colors:** each bar's chord has its own color, in the order green, yellow, blue, purple, then round again; its root is
 lighter if Show root notes is on. The rest of the key is dark gray, and anything outside it is black. Each chord row has its note's name near the middle of the bar. Notes are colored by melody and have no names on them.
 
