@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointer } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointer, type ReactNode } from 'react'
 import { position, preview } from '../player.ts'
 import { applyRules } from '../rules/rules.ts'
 import { BAR, chordNotes, inChord, keyLabel, melodyOf, noteName, pc, PPQ, scaleOver, type Chord, type Mode, type Note } from '../rules/theory.ts'
@@ -21,18 +21,20 @@ const mine = () => (get().melody === 1 ? {} : { melody: get().melody })
 /** Each bar's rows: the bar's own color for its chord (lighter for the root, if that is switched on), dark gray for the rest of the key, black outside it. */
 const Grid = memo(function Grid({ width, end, step, chords, tonic, mode, lit, roots }: { width: number; end: number; step: number; chords: (Chord | null)[]; tonic: number; mode: Mode; lit: boolean; roots: boolean }) {
   const x = (t: number) => (t / end) * width
-  const rows = [], lines = [], scales = chords.map((c) => scaleOver(tonic, mode, c))
+  const rows = [], lines = [], names: ReactNode[] = [], scales = chords.map((c) => scaleOver(tonic, mode, c))
   for (let k = TOP; k >= LOW; k--) {
     chords.forEach((c, i) => {
       const tone = lit && c && inChord(c, k)
       const fill = tone ? chordColor(i)[roots && pc(k) === c.root ? 'root' : 'chord'] : scales[i].includes(pc(k)) ? ROWS.key : ROWS.outside
+      // just left of the middle, between two grid lines, so a note starting on beat 3 doesn't cut the letter in half
+      if (tone) names.push(<text key={`${k}-${i}`} data-name={`${k}-${i}`} x={x((i + 0.5) * BAR - PPQ / 4)} y={yOf(k) + 13.5} textAnchor="middle" fontSize={13} fontWeight={800} fill="#fff" stroke={fill} strokeWidth={5} paintOrder="stroke" pointerEvents="none">{noteName(k)}</text>)
       rows.push(<rect key={`${k}-${i}`} data-row={`${k}-${i}`} x={x(i * BAR)} y={yOf(k)} width={x(BAR)} height={ROW} fill={fill} />)
     })
     rows.push(<line key={`l${k}`} x1={0} x2={width} y1={yOf(k) + ROW} y2={yOf(k) + ROW} stroke={pc(k) === 0 ? LINES.octave : LINES.row} strokeWidth={1} />)
   }
   for (let t = 0; t <= end; t += step)
     lines.push(<line key={t} x1={x(t)} x2={x(t)} y1={0} y2={HEIGHT} stroke={t % PPQ === 0 ? LINES.beat : LINES.step} />)
-  return <g>{rows}{lines}</g>
+  return <g>{rows}{lines}{names}</g>
 })
 
 type Gesture =
@@ -310,7 +312,6 @@ export function PianoRoll() {
                     {on && <rect x={x(n.start) + 1} y={yOf(n.key) + 1} width={w} height={ROW - 2} rx={3} fill="none" stroke="#000" strokeWidth={5} />}
                     <rect x={x(n.start) + 1} y={yOf(n.key) + 1} width={w} height={ROW - 2} rx={3} fill={NOTES[melodyOf(n)]} stroke={on ? '#fff' : '#141519'} strokeWidth={on ? 2 : 1} />
                     {n.why === 'free' && <circle cx={x(n.start) + w - 5} cy={yOf(n.key) + ROW / 2} r={2.5} fill="#141519" pointerEvents="none" />}
-                    {w >= (black(n.key) ? 20 : 15) && <text x={x(n.start) + 1 + w / 2} y={yOf(n.key) + 13.5} textAnchor="middle" fontSize={13} fontWeight={800} fill="#141519" pointerEvents="none">{noteName(n.key)}</text>}
                   </g>
                 )
               })}

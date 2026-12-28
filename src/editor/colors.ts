@@ -3,9 +3,9 @@ export const NOTES = { 1: '#fa6d70', 2: '#d968ea' }
 /** A color for each bar's chord: green, yellow, blue, purple, then round again. `name` is for the chord strip, `chord` its
  *  rows in the piano roll, `root` the lighter rows of its root. */
 const CHORDS = [
-  { name: '#2bb8ae', chord: '#1d6f6a', root: '#2a9c94' },
-  { name: '#e0a526', chord: '#8f6a1d', root: '#c08f2a' },
-  { name: '#4a94e6', chord: '#285a92', root: '#3c7fc9' },
+  { name: '#2bb8ae', chord: '#1d6f6a', root: '#238780' },
+  { name: '#e0a526', chord: '#8f6a1d', root: '#a67a20' },
+  { name: '#4a94e6', chord: '#285a92', root: '#3673b8' },
   { name: '#a07be0', chord: '#5c4388', root: '#7f61b8' },
 ]
 export const chordColor = (bar: number) => CHORDS[bar % CHORDS.length]
