@@ -4,6 +4,8 @@ Draw short melodies over four or eight bars of chords, and hear what simple melo
 every note's pitch comes from rules you can read, switch on and off, and test. It is a place to try melody tools before
 building them into [LYNX SHARE](https://github.com/calvinw/LYNX-SHARE).
 
+Try it: <https://calvinw.github.io/melody-lab/>
+
 ## Run it
 
 ```
@@ -42,5 +44,4 @@ snap off leaves every note where it sounds.
 
 ## GitHub Pages
 
-`.github/workflows/deploy.yml` tests, builds and deploys on every push to `main`. In the repository's settings, set
-Pages → Source to **GitHub Actions** once.
+`.github/workflows/deploy.yml` tests, builds and deploys on every push to `main`.

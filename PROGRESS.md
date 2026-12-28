@@ -1,6 +1,6 @@
 # Melody Lab: progress so far
 
-Last updated 2026-12-27. How to run it and where the code lives are in [README.md](README.md).
+Last updated 2026-12-28. How to run it and where the code lives are in [README.md](README.md).
 
 ## What it is for
 
@@ -54,4 +54,5 @@ Ideas and plans are in [PLAN.md](PLAN.md).
 
 ## Where it lives
 
-In git on this Mac only. It is set up to become a GitHub page, but has not been put on GitHub.
+On GitHub at <https://github.com/calvinw/melody-lab>, and as a web page at <https://calvinw.github.io/melody-lab/>. Every
+push to `main` tests, builds and updates the page.
