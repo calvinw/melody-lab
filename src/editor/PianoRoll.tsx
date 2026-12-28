@@ -27,7 +27,7 @@ const Grid = memo(function Grid({ width, end, step, chords, tonic, mode, lit, ro
       const tone = lit && c && inChord(c, k)
       const fill = tone ? chordColor(i)[roots && pc(k) === c.root ? 'root' : 'chord'] : scales[i].includes(pc(k)) ? ROWS.key : ROWS.outside
       // just left of the middle, between two grid lines, so a note starting on beat 3 doesn't cut the letter in half
-      if (tone) names.push(<text key={`${k}-${i}`} data-name={`${k}-${i}`} x={x((i + 0.5) * BAR - PPQ / 4)} y={yOf(k) + 13.5} textAnchor="middle" fontSize={13} fontWeight={800} fill="#fff" stroke={fill} strokeWidth={5} paintOrder="stroke" pointerEvents="none">{noteName(k)}</text>)
+      if (tone) names.push(<text key={`${k}-${i}`} data-name={`${k}-${i}`} x={x((i + 0.5) * BAR - PPQ / 4)} y={yOf(k) + 13.5} textAnchor="middle" fontSize={13} fontWeight={600} fill="#fff" fillOpacity={0.25} stroke={fill} strokeWidth={5} paintOrder="stroke" pointerEvents="none">{noteName(k)}</text>)
       rows.push(<rect key={`${k}-${i}`} data-row={`${k}-${i}`} x={x(i * BAR)} y={yOf(k)} width={x(BAR)} height={ROW} fill={fill} />)
     })
     rows.push(<line key={`l${k}`} x1={0} x2={width} y1={yOf(k) + ROW} y2={yOf(k) + ROW} stroke={pc(k) === 0 ? LINES.octave : LINES.row} strokeWidth={1} />)
