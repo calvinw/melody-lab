@@ -3,7 +3,7 @@ import { position, preview } from '../player.ts'
 import { applyRules } from '../rules/rules.ts'
 import { BAR, inChord, keyLabel, melodyOf, noteName, pc, PPQ, scaleOver, type Chord, type Mode, type Note } from '../rules/theory.ts'
 import { endOf, get, hold, holding, live, loopOf, placed, release, ruleSong, set, useStore, workAt, type State } from '../store.ts'
-import { NOTES, ROWS } from './colors.ts'
+import { LINES, NOTES, ROWS } from './colors.ts'
 import { ChordPicker } from './ChordPicker.tsx'
 import { toggleFree } from './actions.ts'
 import { move, nextId, paste, resize } from './ops.ts'
@@ -18,20 +18,20 @@ const stacked = (s: State = get()) => [...placed(s)].sort((a, b) => +(melodyOf(a
 /** What a new note needs to belong to the current melody. */
 const mine = () => (get().melody === 1 ? {} : { melody: get().melody })
 
-/** Each bar's rows: red for the chord (brighter for its root), grey for the rest of the key, nearly black outside it. */
+/** Each bar's rows: light slate for the chord (lightest for its root), slate for the rest of the key, dark outside it. */
 const Grid = memo(function Grid({ width, end, step, chords, tonic, mode, lit }: { width: number; end: number; step: number; chords: (Chord | null)[]; tonic: number; mode: Mode; lit: boolean }) {
   const x = (t: number) => (t / end) * width
   const rows = [], lines = [], scales = chords.map((c) => scaleOver(tonic, mode, c))
   for (let k = TOP; k >= LOW; k--) {
     chords.forEach((c, i) => {
-      const keyed = scales[i].includes(pc(k)), left = x(i * BAR), w = x(BAR)
-      rows.push(<rect key={`${k}-${i}`} data-row={`${k}-${i}`} x={left} y={yOf(k)} width={w} height={ROW} fill={keyed ? ROWS.key : ROWS.outside} />)
-      if (lit && c && inChord(c, k)) rows.push(<rect key={`${k}-${i}c`} x={left + 1} y={yOf(k) + 1} width={w - 2} height={ROW - 2} fill="#e5383b" fillOpacity={pc(k) === c.root ? 0.34 : 0.17} />)
+      const tone = lit && c && inChord(c, k)
+      const fill = tone ? (pc(k) === c.root ? ROWS.root : ROWS.chord) : scales[i].includes(pc(k)) ? ROWS.key : ROWS.outside
+      rows.push(<rect key={`${k}-${i}`} data-row={`${k}-${i}`} x={x(i * BAR)} y={yOf(k)} width={x(BAR)} height={ROW} fill={fill} />)
     })
-    rows.push(<line key={`l${k}`} x1={0} x2={width} y1={yOf(k) + ROW} y2={yOf(k) + ROW} stroke={pc(k) === 0 ? '#4a4e59' : '#2a2c33'} strokeWidth={1} />)
+    rows.push(<line key={`l${k}`} x1={0} x2={width} y1={yOf(k) + ROW} y2={yOf(k) + ROW} stroke={pc(k) === 0 ? LINES.octave : LINES.row} strokeWidth={1} />)
   }
   for (let t = 0; t <= end; t += step)
-    lines.push(<line key={t} x1={x(t)} x2={x(t)} y1={0} y2={HEIGHT} stroke={t % BAR === 0 ? '#747a88' : t % PPQ === 0 ? '#3d4049' : '#292b32'} />)
+    lines.push(<line key={t} x1={x(t)} x2={x(t)} y1={0} y2={HEIGHT} stroke={t % BAR === 0 ? LINES.bar : t % PPQ === 0 ? LINES.beat : LINES.step} strokeWidth={t % BAR === 0 ? 2 : 1} />)
   return <g>{rows}{lines}</g>
 })
 
@@ -276,15 +276,15 @@ export function PianoRoll() {
   }
 
   return (
-    <div ref={scroller} className="relative h-full overflow-auto rounded-lg border border-white/10 bg-[#141519] select-none" data-testid="scroller">
+    <div ref={scroller} className="relative h-full overflow-auto rounded-lg border border-white/10 bg-[#1d282f] select-none" data-testid="scroller">
       <div className="relative" style={{ width: KEYS + width }}>
-        <div className="sticky top-0 z-20 flex bg-[#141519]">
-          <div className="sticky left-0 z-10 flex items-start bg-[#1e2025] px-1.5 pt-2.5 text-[11px] text-muted-foreground" style={{ width: KEYS, height: LANE + RULER }}>Chords</div>
+        <div className="sticky top-0 z-20 flex bg-[#1d282f]">
+          <div className="sticky left-0 z-10 flex items-start bg-[#26333b] px-1.5 pt-2.5 text-[11px] text-muted-foreground" style={{ width: KEYS, height: LANE + RULER }}>Chords</div>
           <div style={{ width }}>
             <div className="relative" style={{ height: LANE }}>
               {song.chords.map((c, i) => <ChordPicker key={i} bar={i} chord={c} left={x(i * BAR)} width={x(BAR)} />)}
             </div>
-            <div {...ruler} className="relative cursor-pointer touch-none border-b border-[#4a4e59] bg-[#101114]" style={{ height: RULER }} data-testid="ruler" title="Drag to loop a stretch, drag its ends to change it, or click a bar">
+            <div {...ruler} className="relative cursor-pointer touch-none border-b border-[#0e1519] bg-[#1d282f]" style={{ height: RULER }} data-testid="ruler" title="Drag to loop a stretch, drag its ends to change it, or click a bar">
               {part && <div data-testid="stretch" className="absolute inset-y-0 rounded-sm border-x-6 border-foreground bg-foreground/20" style={{ left: x(part[0]), width: x(part[1] - part[0]) }} />}
               {song.chords.map((_, i) => <span key={i} className="pointer-events-none absolute top-1 pl-2.5 text-xs text-[#c3c7d0]" style={{ left: x(i * BAR) }}>Bar {i + 1}</span>)}
             </div>

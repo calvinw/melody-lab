@@ -140,7 +140,7 @@ export default function App() {
           <Pick beside label="Chords" before={<><Knob track="chords" name="Chords" color="#7fb0e6" /><PartButton track="chords" name="Chords" on={s.on.chords} /></>} value={s.chordSound} onChange={(v) => act.setChordSound(v as ChordSound)} options={[['pad', PAD.label], ...Object.entries(INSTRUMENTS).map(([k, i]): [string, string] => [k, i.label])]} />
           <hr />
           <h2 className="font-semibold">Rules</h2>
-          <Toggle label="Snap to chords" note="Notes go to the nearest red row." checked={rules.snap} onChange={act.setSnap} />
+          <Toggle label="Snap to chords" note="Notes go to the nearest lighter row." checked={rules.snap} onChange={act.setSnap} />
           <Toggle label="Keep passing notes" note="Quick steps between two notes, like C D E." checked={rules.passing} disabled={!rules.snap} onChange={(passing) => rule({ passing })} />
           <Toggle label="Keep neighbor notes" note="Quick steps out and back, like C D C." checked={rules.neighbor} disabled={!rules.snap} onChange={(neighbor) => rule({ neighbor })} />
           <Pick beside label="Quick is" value={String(rules.quickest)} onChange={(v) => rule({ quickest: +v })} options={[[String(PPQ / 4), 'Up to 1/4 beat'], [String(PPQ / 2), 'Up to 1/2 beat'], [String((PPQ * 3) / 4), 'Up to 3/4 beat']]} />
@@ -148,8 +148,8 @@ export default function App() {
           <p className="text-sm" data-testid="why">{one ? explain(one, notes, ruleSong(song).blocks) : `Select one note (${cmd} click) to see why it is where it is.`}</p>
           <hr />
           <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs text-muted-foreground" aria-label="Colors">
-            <li className="flex items-center gap-2"><span className="h-3 w-5 shrink-0 rounded-sm bg-[#5f272c]" />Chord's root</li>
-            <li className="flex items-center gap-2"><span className="h-3 w-5 shrink-0 rounded-sm bg-[#3e2227]" />Chord notes</li>
+            <li className="flex items-center gap-2"><span className="h-3 w-5 shrink-0 rounded-sm" style={{ background: ROWS.root }} />Chord's root</li>
+            <li className="flex items-center gap-2"><span className="h-3 w-5 shrink-0 rounded-sm" style={{ background: ROWS.chord }} />Chord notes</li>
             <li className="flex items-center gap-2"><span className="h-3 w-5 shrink-0 rounded-sm border border-white/15" style={{ background: ROWS.key }} />In the key</li>
             <li className="flex items-center gap-2"><span className="h-3 w-5 shrink-0 rounded-sm border border-white/15" style={{ background: ROWS.outside }} />Outside the key</li>
             <li className="col-span-2 flex items-center gap-2"><span className="flex h-3 w-5 shrink-0 items-center justify-end rounded-sm pr-0.5" style={{ background: NOTES[1] }}><span className="size-1.5 rounded-full bg-[#141519]" /></span>Dot: a free note, outside the rules</li>

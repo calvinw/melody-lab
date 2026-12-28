@@ -26,8 +26,8 @@ synth, super saw, synth pluck, acid, chip, glass bell, organ or strings. The cho
 have a warm pad or any of the same. Each melody and the chords have an on/off button
 and a volume knob; all are on when the page opens. Random melody fills only the current one.
 
-**Row colors:** bright red is the chord's root, dark red its other notes, grey the rest of the key, nearly black
-outside the key. Notes are colored by melody.
+**Row colors:** slate, as in FL Studio. The lightest is the chord's root, then its other notes, then the rest of the
+key; the darkest are outside the key. Notes are colored by melody.
 
 **Rules:**
 - Snap to chords: a note goes to the nearest chord note where it starts; a tie goes down. Notes that start together keep
