@@ -133,8 +133,8 @@ export default function App() {
             options={[['all', `All ${song.bars} bars`], ['follow', "Bar I'm editing"], ['range', 'Picked on ruler'], ['off', 'Off']]} />
           <hr />
           <h2 className="font-semibold">Sound</h2>
-          {([1, 2] as const).map((m) => <Pick beside key={m} label={`Melody ${m}`} after={<><Knob track={m} name={`Melody ${m}`} color={NOTES[m]} /><PartButton track={m} name={`Melody ${m}`} on={s.on[m]} /></>} value={s.sounds[m]} onChange={(v) => act.setSound(m, v as Instrument)} options={Object.entries(INSTRUMENTS).map(([k, i]) => [k, i.label])} />)}
-          <Pick beside label="Chords" after={<><Knob track="chords" name="Chords" color="#7fb0e6" /><PartButton track="chords" name="Chords" on={s.on.chords} /></>} value={s.chordSound} onChange={(v) => act.setChordSound(v as ChordSound)} options={[['pad', PAD.label], ...Object.entries(INSTRUMENTS).map(([k, i]): [string, string] => [k, i.label])]} />
+          {([1, 2] as const).map((m) => <Pick beside key={m} label={`Melody ${m}`} before={<><Knob track={m} name={`Melody ${m}`} color={NOTES[m]} /><PartButton track={m} name={`Melody ${m}`} on={s.on[m]} /></>} value={s.sounds[m]} onChange={(v) => act.setSound(m, v as Instrument)} options={Object.entries(INSTRUMENTS).map(([k, i]) => [k, i.label])} />)}
+          <Pick beside label="Chords" before={<><Knob track="chords" name="Chords" color="#7fb0e6" /><PartButton track="chords" name="Chords" on={s.on.chords} /></>} value={s.chordSound} onChange={(v) => act.setChordSound(v as ChordSound)} options={[['pad', PAD.label], ...Object.entries(INSTRUMENTS).map(([k, i]): [string, string] => [k, i.label])]} />
           <hr />
           <h2 className="font-semibold">Rules</h2>
           <Toggle label="Snap to chords" note="Notes go to the nearest red row." checked={rules.snap} onChange={act.setSnap} />
