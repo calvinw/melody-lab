@@ -38,7 +38,7 @@ export interface State {
   lastLen: number
   selected: ReadonlySet<number>
   playing: boolean
-  /** Snap was just switched on: outline where the notes were, until the next edit. */
+  /** Snap was just switched on: outline where the notes were; the outlines fade out. */
   trace: boolean
   message: string
   /** the lowest and highest pitch the piano roll should bring into view */

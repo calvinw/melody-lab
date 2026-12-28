@@ -89,7 +89,7 @@ export function setSnap(snap: boolean) {
 }
 function sayMoved(more = '') {
   const moved = placed().filter((n) => n.key !== n.drawn).length
-  if (moved) say(`${count(moved)} moved to fit the chords. The outlines show where they were, until your next edit.${more}`)
+  if (moved) say(`${count(moved)} moved to fit the chords. The fading outlines show where they were.${more}`)
 }
 /** Frees the notes, or snaps them again when they are all free already. */
 export function toggleFree(ids: ReadonlySet<number> = get().selected) {

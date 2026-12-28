@@ -333,11 +333,15 @@ export function PianoRoll() {
                   </g>
                 )
               })}
-              {s.trace && s.rules.snap && notes.filter((n) => n.drawn !== n.key).map((n) => {
-                const at = { x: x(n.start) + 1.5, y: yOf(n.drawn) + 1.5, width: Math.max(4, x(n.len) - 3), height: ROW - 3, rx: 3, fill: 'none', pointerEvents: 'none' as const }
-                // black under white dashes, to show on any row
-                return <g key={`t${n.id}`} data-trace={n.drawn}><rect {...at} stroke="#000" strokeWidth={1.5} /><rect {...at} stroke="#fff" strokeDasharray="4 3" /></g>
-              })}
+              {s.trace && s.rules.snap && (
+                <g key={notes.map((n) => `${n.id}:${n.start}:${n.drawn}`).join()} className="ghosts" pointerEvents="none" data-testid="traces" onAnimationEnd={() => set({ trace: false })}>
+                  {notes.filter((n) => n.drawn !== n.key).map((n) => {
+                    const at = { x: x(n.start) + 1.5, y: yOf(n.drawn) + 1.5, width: Math.max(4, x(n.len) - 3), height: ROW - 3, rx: 3, fill: 'none' }
+                    // black under white dashes, to show on any row
+                    return <g key={n.id} data-trace={n.drawn}><rect {...at} stroke="#000" strokeWidth={1.5} /><rect {...at} stroke="#fff" strokeDasharray="4 3" /></g>
+                  })}
+                </g>
+              )}
               {box && <rect x={box.x} y={box.y} width={box.w} height={box.h} fill="#7fb0e6" fillOpacity={0.15} stroke="#7fb0e6" />}
             </svg>
             <div ref={head} className="pointer-events-none absolute inset-y-0 left-0 w-0.5 bg-white opacity-0 shadow-[0_0_0_1px_#000]" data-testid="playhead" />

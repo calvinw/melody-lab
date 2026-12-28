@@ -47,7 +47,7 @@ has something to do.
 
 - **Snapping moves the notes for good.** We tried always keeping an unsnapped version behind the scenes and dropped it
   as more than was needed. Now:
-  - Turning snap on moves the notes that don't fit. Outlines show where they were until the next edit.
+  - Turning snap on moves the notes that don't fit. Outlines show where they were, then fade out.
   - Undo puts them back and turns snap off again.
   - Turning snap off leaves every note where it is, so you can draw more and snap again.
   - While snap stays on, the app remembers where each note was put. That lets D in a quick C D E find its place once E is
