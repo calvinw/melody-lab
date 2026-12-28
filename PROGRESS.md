@@ -53,6 +53,22 @@ does the snapping. To add:
 - Keep the notes' place in the bar when pasting at a picked bar (a rest at the start is lost today).
 - Outlines after a paste, showing the original tune.
 - Separate progression menus for bars 1–4 and 5–8.
+- A choice of how the copy meets the new chord:
+  - **Snap:** stay near the same pitches and change as little as possible.
+  - **Follow the chord:** keep the motif's shape and move it with the chord. In music this is a *sequence* (a tonal or
+    diatonic one, since it stays in the key), part of *motivic development*.
+
+How "Follow the chord" would work: read each note in relation to its chord (root, 2nd, 3rd, 5th and so on), then rebuild
+it on the new chord in the key. Passing notes come along the same way. The motif moves up or down by the shorter way;
+the octave keys shift it from there.
+
+Example, C D E G over C (root, 2nd, 3rd, 5th):
+
+| New chord | Snap | Follow the chord |
+|---|---|---|
+| F | C C F F | F G A C |
+| Am | | A B C E |
+| G | | G A B D |
 
 ### 2. Several melodies, by color
 - Four colors, chosen with buttons or keys 1–4. With notes selected, the key moves them to that melody.
@@ -64,7 +80,8 @@ does the snapping. To add:
 For example, melody 2 follows a third below melody 1, or fills the gaps when melody 1 rests.
 
 ### Still to decide
-- Should a copy snap from the notes as seen (suggested) or from where they were first clicked?
+- Should pasting use Snap or Follow the chord unless told otherwise?
+- Should a copy start from the notes as seen (suggested) or from where they were first clicked?
 - When two melodies land on the same pitch together, should one move (suggested: melody 1 keeps its note) or may they
   double?
 - Is the order above right: copying first, then colors?
