@@ -27,7 +27,9 @@ redo. Keys follow LYNX SHARE and FL Studio (the Shortcuts button lists them). Wo
 **Painting:** the Paint tool works like a brush. Every box the mouse goes through gets a note, up and down as well as along,
 unless a note of that melody was drawn there or already sounds where the new one would land. Notes that snap leave a fading
 outline. Paint rhythm sets how wide the boxes are: as long as the last note, or a calm, medium or busy rhythm, new with
-each stroke. The Paint tool always paints, even from on top of a note; Draw and Select move notes.
+each stroke. With One note at a time on (under
+Rules), a melody stays a single line: the note follows the mouse up and down, and painting over notes replaces them.
+The Paint tool always paints, even from on top of a note; Draw and Select move notes.
 
 **Two melodies:** keys or buttons 1 and 2 choose which melody new notes go to, and move selected notes to it. Each has its
 own color, its own MIDI track, and its own instrument: electric piano, flute, clarinet, guitar, soft

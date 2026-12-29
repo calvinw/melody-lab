@@ -7,7 +7,7 @@ import { endOf, get, hold, holding, live, loopOf, placed, release, ruleSong, set
 import { chordColor, LINES, NOTES, ROWS } from './colors.ts'
 import { ChordPicker } from './ChordPicker.tsx'
 import { toggleFree } from './actions.ts'
-import { carriedOn, lineFor, move, newLine, nextId, paste, resize } from './ops.ts'
+import { carriedOn, lineFor, makeRoom, move, newLine, nextId, paste, resize } from './ops.ts'
 
 /** How far into the next row, in rows, a painting mouse goes before it counts: a shaky hand stays on its row. */
 const SHAKE = 0.25
@@ -125,7 +125,8 @@ export function PianoRoll() {
   const floor = (t: number) => Math.floor(t / get().step) * get().step
   const erase = (id: number) => live(get().song.notes.filter((n) => n.id !== id), { selected: new Set([...get().selected].filter((i) => i !== id)) })
   /** Paints like a brush: a note in every box the mouse goes through, up and down as well as along. A box is taken when a
-   *  note of the melody was drawn there or sounds where a note from there would land. Notes that snap leave an outline. */
+   *  note of the melody was drawn there or sounds where a note from there would land. Notes that snap leave an outline.
+   *  With one note at a time, each step along has a single note, at the height where the mouse was last. */
   const paintAt = (g: Stroke, tick: number, at: number) => {
     const was = { tick: g.tick, y: g.y }, row = Math.floor(was.y), back = tick < was.tick
     const y = at >= row + 1 && at < row + 1 + SHAKE ? row + 0.999 : at < row && at >= row - SHAKE ? row : at
@@ -138,21 +139,36 @@ export function PianoRoll() {
       const left = Math.max(lo, place.start), right = Math.min(hi, place.start + place.len)
       const [a, b] = tick === was.tick ? [was.y, y] : back ? [yAt(right), yAt(left)] : [yAt(left), yAt(right)]
       const from = Math.floor(a), to = Math.floor(b), dir = to < from ? -1 : 1
-      for (let i = from; i !== to + dir; i += dir) dab(g, place, Math.max(LOW, Math.min(TOP, TOP - i)))
+      if (get().single) only(g, place, Math.max(LOW, Math.min(TOP, TOP - to)))
+      else for (let i = from; i !== to + dir; i += dir) dab(g, place, Math.max(LOW, Math.min(TOP, TOP - i)))
     }
   }
+  /** The one note of this step: what was there makes way for it, and it follows the mouse up and down. */
+  const only = (g: Stroke, { start, len }: { start: number; len: number }, key: number) => {
+    const { melody, song: { notes } } = get(), old = notes.find((n) => g.ids.has(n.id) && n.start === start)
+    if (old?.key === key) return
+    const sounded = old && placed().find((n) => n.id === old.id)?.key
+    const rest = makeRoom(notes, melody, start, len), note = { start, len, key, ...mine() }, id = old?.id ?? nextId(notes)
+    g.ids.add(id)
+    lay({ ...note, id, line: old ? old.line : lineFor(rest, note) }, rest, sounded)
+  }
   const dab = (g: Stroke, { start, len }: { start: number; len: number }, key: number) => {
-    const { rules, melody, song: now, trace } = get(), note = { id: nextId(now.notes), start, len, key, ...mine() }
+    const { rules, melody, song: now } = get(), note = { id: nextId(now.notes), start, len, key, ...mine() }
     const lands = applyRules([note], ruleSong(now), rules)[0].key
     if (placed().some((n) => melodyOf(n) === melody && (n.key === lands || n.drawn === key) && n.start < start + len && n.start + n.len > start)) return
     // it carries on a line of this stroke, or starts a new one above or below
     const line = carriedOn(now.notes.filter((n) => g.ids.has(n.id)), note) ?? newLine(now.notes)
     g.ids.add(note.id)
-    live([...now.notes, { ...note, line }], { trace, ...workAt(start) })
+    lay({ ...note, line }, now.notes)
+  }
+  /** Adds a painted note, with an outline if it snaps, and plays it unless it was `sounded` already. */
+  const lay = (note: Note, rest: Note[], sounded?: number) => {
+    const { trace } = get()
+    live([...rest, note], { trace, ...workAt(note.start) })
     const n = placed().find((o) => o.id === note.id)
     if (!n) return
     if (n.key !== n.drawn) set({ trace: new Set([...trace, n.id]) })
-    hear(n.key)
+    if (n.key !== sounded) hear(n.key)
   }
   /** Where a stroke of the Paint tool puts its notes: a new rhythm each time, or one length after another. */
   const places = () => {
@@ -370,7 +386,7 @@ export function PianoRoll() {
                     const at = { x: x(n.start) + 1.5, y: yOf(n.drawn) + 1.5, width: Math.max(4, x(n.len) - 3), height: ROW - 3, rx: 3, fill: 'none' }
                     // black under white dashes, to show on any row
                     // each fades on its own, so a stroke leaves a trail
-                    return <g key={n.id} className="ghosts" data-trace={n.drawn} onAnimationEnd={() => set({ trace: new Set([...get().trace].filter((i) => i !== n.id)) })}><rect {...at} stroke="#000" strokeWidth={1.5} /><rect {...at} stroke="#fff" strokeDasharray="4 3" /></g>
+                    return <g key={`${n.id}:${n.drawn}`} className="ghosts" data-trace={n.drawn} onAnimationEnd={() => set({ trace: new Set([...get().trace].filter((i) => i !== n.id)) })}><rect {...at} stroke="#000" strokeWidth={1.5} /><rect {...at} stroke="#fff" strokeDasharray="4 3" /></g>
                   })}
                 </g>
               )}
