@@ -52,6 +52,7 @@ export function repeat() {
 export function shift(steps: number) {
   const { song, step } = get(), ids = chosen()
   edit({ notes: move(song.notes, shown(), ids, steps * step, 0, endOf(song)) })
+  if (get().rules.snap) set({ trace: ids })
 }
 export function pitch(dir: 1 | -1, octave: boolean) {
   const { song, rules } = get(), ids = chosen()
