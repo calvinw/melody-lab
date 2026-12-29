@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { Fingers, HOLD, type Spot } from './fingers.ts'
-import { anchored, follow, wheelZoom } from './view.ts'
+import { anchored, dragged, follow, grabAt, wheelZoom } from './view.ts'
 
 it('keeps what is under the pointer in place while zooming', () => {
   const now = anchored(300, 1000, 2000, 400, 100)
@@ -10,6 +10,17 @@ it('keeps what is under the pointer in place while zooming', () => {
   expect(anchored(200, 1000, 1000, 400, 100, 40)).toBe(260)
   expect(wheelZoom(-120)).toBeCloseTo(1.2)
   expect(wheelZoom(-120) * wheelZoom(120)).toBeCloseTo(1)
+})
+it('scrolls and zooms by the window on the overview strip', () => {
+  expect([0.9, 1.1, 2, 2.9, 3.1, 3.5].map((x) => grabAt(x, 1, 2, 0.2))).toEqual(['left', 'left', 'window', 'right', 'right', 'outside'])
+  expect(grabAt(1.15, 1, 0.3, 0.2)).toBe('window')
+  expect(dragged('window', 1, 2, 2, 3, 8, 0.5)).toEqual([2, 2])
+  expect(dragged('window', 1, 2, 2, 99, 8, 0.5)).toEqual([6, 2])
+  expect(dragged('left', 1, 2, 1, 2, 8, 0.5)).toEqual([2, 1])
+  expect(dragged('left', 1, 2, 1, 9, 8, 0.5)).toEqual([2.5, 0.5])
+  expect(dragged('right', 1, 2, 3, 5, 8, 0.5)).toEqual([1, 4])
+  expect(dragged('right', 1, 2, 3, 99, 8, 0.5)).toEqual([1, 7])
+  expect(dragged('outside', 0, 2, 5, 5, 8, 0.5)).toEqual([4, 2])
 })
 it('turns the page for the playhead, and back when the loop does', () => {
   expect(follow(0, 400, 200, 1000)).toBe(0)

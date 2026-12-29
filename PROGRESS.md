@@ -66,7 +66,8 @@ name of the note shows while a finger covers it. It starts with Paint and One no
 
 **Scrolling and zooming:** as in LYNX SHARE. Ctrl or Cmd with the wheel, or a pinch, zooms time around the mouse; with Alt,
 the rows. PageUp and PageDown zoom; Shift+1, 2 and 4 show one bar, four bars or all. The view follows the playhead until it
-is scrolled by hand.
+is scrolled by hand. A strip above the piano roll shows the whole melody small, as in FL Studio: drag its box to scroll,
+the box's ends to zoom, anywhere else to go there, and double-click it to show everything.
 
 ## Decisions, and why
 

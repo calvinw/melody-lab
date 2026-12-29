@@ -21,5 +21,23 @@ export function follow(scroll: number, view: number, head: number, length: numbe
   return clamp(head - margin, 0, Math.max(0, length - view))
 }
 
+/** What a press on the overview strip takes hold of: the window onto the song, one of its ends, or the rest of the strip.
+ *  Everything in one unit; `reach` is how far from an end still counts. */
+export type Grab = 'window' | 'left' | 'right' | 'outside'
+export function grabAt(at: number, start: number, length: number, reach: number): Grab {
+  const inside = Math.min(reach, length / 3), end = start + length // a small window can still be moved by its middle
+  if (at >= start - reach && at <= start + inside) return 'left'
+  if (at >= end - inside && at <= end + reach) return 'right'
+  return at > start && at < end ? 'window' : 'outside'
+}
+/** The window after dragging what was grabbed from `from` to `to`: its ends change its length, which zooms; anywhere
+ *  outside brings its middle there. */
+export function dragged(grab: Grab, start: number, length: number, from: number, to: number, total: number, least: number): [start: number, length: number] {
+  const by = to - from, end = start + length
+  if (grab === 'left') { const at = clamp(start + by, 0, Math.max(0, end - least)); return [at, end - at] }
+  if (grab === 'right') return [start, clamp(length + by, Math.min(least, total - start), total - start)]
+  return [clamp(grab === 'window' ? start + by : to - length / 2, 0, Math.max(0, total - length)), length]
+}
+
 /** What keys and buttons ask of the piano roll on the screen; it fills these in. */
 export const view: { zoom: (by: number) => void; bars: (n: number | 'all') => void } = { zoom: () => {}, bars: () => {} }

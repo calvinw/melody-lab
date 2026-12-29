@@ -8,6 +8,7 @@ import { endOf, get, hold, holding, live, loopOf, placed, release, ruleSong, set
 import { chordColor, LINES, NOTES, ROWS } from './colors.ts'
 import { ChordPicker } from './ChordPicker.tsx'
 import { toggleFree } from './actions.ts'
+import { Overview } from './Overview.tsx'
 import { Fingers, HOLD, type Does } from './fingers.ts'
 import { SMALL, useSmall } from './useMedia.ts'
 import { anchored, BAR_MAX, clamp, follow, ROW_MAX, ROW_MIN, view, wheelZoom } from './view.ts'
@@ -98,6 +99,18 @@ export function PianoRoll() {
       v.moved = true
       setZoom((z) => ({ bar: time === 1 ? z.bar : nextBar, row: rows === 1 ? z.row : nextRow }))
     }
+  }
+  /** Shows the bars from `start`, `length` of them across the view: the overview strip's window. */
+  const showBars = (start: number, length: number, zooms: boolean) => {
+    const el = scroller.current!, v = at.current, across = el.clientWidth - KEYS, fits = across / song.bars
+    byHand.current = true
+    if (!zooms && !v.moved) { el.scrollLeft = start * v.bar; return }
+    if (zooms) v.bar = clamp(across / length, fits, Math.max(fits, BAR_MAX))
+    if (!v.moved) v.top = el.scrollTop
+    v.left = start * v.bar
+    v.moved = true
+    const next = v.bar
+    setZoom((z) => ({ ...z, bar: next }))
   }
   useLayoutEffect(() => {
     const el = scroller.current!, v = at.current
@@ -475,9 +488,9 @@ export function PianoRoll() {
   }
 
   return (
-    <div className="relative h-full">
+    <div className="relative flex h-full flex-col gap-1">
     {landed && <p className="pointer-events-none absolute top-20 left-1/2 z-30 -translate-x-1/2 rounded-full bg-foreground px-4 py-1 text-lg font-bold text-background shadow-lg" data-testid="landed">{landed}</p>}
-    <div ref={scroller} className="relative h-full overflow-auto overscroll-contain rounded-lg border border-white/10 bg-[#1d282f] select-none" data-testid="scroller">
+    <div ref={scroller} className="relative min-h-0 flex-1 overflow-auto overscroll-contain rounded-lg border border-white/10 bg-[#1d282f] select-none" data-testid="scroller">
       <div className="relative" style={{ width: KEYS + width }}>
         <div className="sticky top-0 z-20 flex bg-[#1d282f]">
           <div className="sticky left-0 z-10 flex items-start bg-[#26333b] px-1.5 pt-2.5 text-[11px] text-muted-foreground" style={{ width: KEYS, height: LANE + RULER }}>{!small && 'Chords'}</div>
@@ -539,6 +552,8 @@ export function PianoRoll() {
         </div>
       </div>
     </div>
+    {/* last here though first on the screen: it needs the piano roll to be there */}
+    <Overview notes={notes} bars={song.bars} end={end} scroller={scroller} keys={KEYS} width={width} room={room} small={small} onShow={showBars} onAll={() => view.bars('all')} />
     </div>
   )
 }
