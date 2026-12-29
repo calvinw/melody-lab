@@ -183,7 +183,8 @@ export function PianoRoll() {
     }
     hold()
     const shown = () => new Map(placed().map((n) => [n.id, n.key]))
-    if (hit) {
+    // the Paint tool always paints, on top of notes too; Shift still drags a copy
+    if (hit && (st.tool !== 'paint' || e.shiftKey)) {
       const ids = st.selected.has(hit.n.id) ? new Set(st.selected) : new Set([hit.n.id])
       const pick = { selected: st.selected.has(hit.n.id) ? st.selected : new Set<number>(), lastLen: hit.n.len }
       if (hit.edge && !e.shiftKey) {
@@ -221,14 +222,14 @@ export function PianoRoll() {
   /** A double click on a note frees it from the rules, or snaps it again. */
   function twice() {
     const [a, b] = pressed.current
-    if (a !== null && a === b && (get().tool === 'draw' || get().tool === 'select' || get().tool === 'paint')) toggleFree(new Set([a]))
+    if (a !== null && a === b && (get().tool === 'draw' || get().tool === 'select')) toggleFree(new Set([a]))
   }
 
   function drag(e: RPointer<SVGSVGElement>) {
     const g = gesture.current, at = spot(e), st = get()
     if (!g) {
       const hit = noteAt(at.px, at.py), cmd = e.metaKey || e.ctrlKey
-      e.currentTarget.style.cursor = cmd ? 'crosshair' : hit ? (st.tool === 'erase' ? 'not-allowed' : hit.edge ? 'ew-resize' : 'grab') : st.tool === 'select' ? 'crosshair' : 'default'
+      e.currentTarget.style.cursor = cmd ? 'crosshair' : st.tool === 'paint' && !e.shiftKey ? 'default' : hit ? (st.tool === 'erase' ? 'not-allowed' : hit.edge ? 'ew-resize' : 'grab') : st.tool === 'select' ? 'crosshair' : 'default'
       return
     }
     if (g.kind === 'erase') {

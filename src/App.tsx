@@ -34,7 +34,7 @@ const MOVES: [1 | -1, boolean, string, string, ReactNode][] = [
 ]
 const STEPS: [string, string][] = [[String(PPQ), '1 beat'], [String(PPQ / 2), '1/2 beat'], [String(PPQ / 3), '1/3 beat'], [String(PPQ / 4), '1/4 beat'], [String(PPQ / 8), '1/8 beat']]
 const KEYS: [string, string][] = [
-  ['Click an empty spot', 'Draw a note; keep holding to move it'], ['Drag a note', 'Move it'], ['Drag its right edge', 'Make it longer or shorter'],
+  ['Click an empty spot', 'Draw a note; keep holding to move it'], ['Drag a note', 'Move it (with Draw or Select; Paint always paints)'], ['Drag its right edge', 'Make it longer or shorter'],
   ['Shift click an empty spot', 'Draw a free note, outside the rules'], ['Double-click a note', 'Free it, or snap it again (F for selected notes)'], ['Press Shift during a drag', 'Free the note as you drag'],
   ['Right-click', 'Delete (drag to delete several)'], [`${cmd} drag`, 'Select with a box'], [`${cmd} Shift click`, 'Add or remove one note'],
   ['Shift drag a note', 'Drag a copy'], ['Hold Option / Alt', 'Ignore the grid while dragging'], [`${cmd}A  ${cmd}D`, 'Select all, select none'],
