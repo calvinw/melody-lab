@@ -147,7 +147,7 @@ export default function App() {
           <h2 className="font-semibold">Rules</h2>
           <Toggle label="Snap to chords" note="Notes go to the nearest colored row. Off shows them as you drew them." checked={rules.snap} onChange={act.setSnap} />
           <Button variant="secondary" title="Makes the snapped notes your melody, in place of the ones you drew" disabled={!notes.some((n) => n.key !== n.drawn)} onClick={act.keepSnapped}><Check />Keep snapped notes</Button>
-          <Toggle label="One note at a time" note="Painting keeps each melody to a single line. Painting over notes replaces them." checked={s.single} onChange={(single) => set({ single })} />
+          <Toggle label="One note at a time" note="Each paint stroke is a single line. A new stroke goes on top." checked={s.single} onChange={(single) => set({ single })} />
           <Toggle label="Keep passing notes" note="Quick steps between two notes, like C D E." checked={rules.passing} disabled={!rules.snap} onChange={(passing) => rule({ passing })} />
           <Toggle label="Keep neighbor notes" note="Quick steps out and back, like C D C." checked={rules.neighbor} disabled={!rules.snap} onChange={(neighbor) => rule({ neighbor })} />
           <Pick beside label="Quick is" value={String(rules.quickest)} onChange={(v) => rule({ quickest: +v })} options={[[String(PPQ / 4), 'Up to 1/4 beat'], [String(PPQ / 2), 'Up to 1/2 beat'], [String((PPQ * 3) / 4), 'Up to 3/4 beat']]} />

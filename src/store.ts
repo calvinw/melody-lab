@@ -18,7 +18,7 @@ export interface State {
   feel: Feel
   /** the rhythm the Paint tool lays down, or notes as long as the last one */
   paint: Feel | 'last'
-  /** painting keeps a melody to one note at a time */
+  /** a paint stroke has one note at a time */
   single: boolean
   /** the melody new notes go to */
   melody: Melody

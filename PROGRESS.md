@@ -28,7 +28,7 @@ redo. Keys follow LYNX SHARE and FL Studio (the Shortcuts button lists them). Wo
 unless a note of that melody was drawn there or already sounds where the new one would land. Notes that snap leave a fading
 outline. Paint rhythm sets how wide the boxes are: as long as the last note, or a calm, medium or busy rhythm, new with
 each stroke. With One note at a time on (under
-Rules), a melody stays a single line: the note follows the mouse up and down, and painting over notes replaces them.
+Rules), each stroke is a single line: its note follows the mouse up and down. Other strokes stay as they are.
 The Paint tool always paints, even from on top of a note; Draw and Select move notes.
 
 **Two melodies:** keys or buttons 1 and 2 choose which melody new notes go to, and move selected notes to it. Each has its

@@ -7,7 +7,7 @@ import { endOf, get, hold, holding, live, loopOf, placed, release, ruleSong, set
 import { chordColor, LINES, NOTES, ROWS } from './colors.ts'
 import { ChordPicker } from './ChordPicker.tsx'
 import { toggleFree } from './actions.ts'
-import { carriedOn, lineFor, makeRoom, move, newLine, nextId, paste, resize } from './ops.ts'
+import { carriedOn, lineFor, move, newLine, nextId, paste, resize } from './ops.ts'
 
 /** How far into the next row, in rows, a painting mouse goes before it counts: a shaky hand stays on its row. */
 const SHAKE = 0.25
@@ -126,7 +126,7 @@ export function PianoRoll() {
   const erase = (id: number) => live(get().song.notes.filter((n) => n.id !== id), { selected: new Set([...get().selected].filter((i) => i !== id)) })
   /** Paints like a brush: a note in every box the mouse goes through, up and down as well as along. A box is taken when a
    *  note of the melody was drawn there or sounds where a note from there would land. Notes that snap leave an outline.
-   *  With one note at a time, each step along has a single note, at the height where the mouse was last. */
+   *  With one note at a time, the stroke has a single note at each step along, at the height where the mouse was last. */
   const paintAt = (g: Stroke, tick: number, at: number) => {
     const was = { tick: g.tick, y: g.y }, row = Math.floor(was.y), back = tick < was.tick
     const y = at >= row + 1 && at < row + 1 + SHAKE ? row + 0.999 : at < row && at >= row - SHAKE ? row : at
@@ -143,23 +143,25 @@ export function PianoRoll() {
       else for (let i = from; i !== to + dir; i += dir) dab(g, place, Math.max(LOW, Math.min(TOP, TOP - i)))
     }
   }
-  /** The one note of this step: what was there makes way for it, and it follows the mouse up and down. */
-  const only = (g: Stroke, { start, len }: { start: number; len: number }, key: number) => {
-    const { melody, song: { notes } } = get(), old = notes.find((n) => g.ids.has(n.id) && n.start === start)
-    if (old?.key === key) return
-    const sounded = old && placed().find((n) => n.id === old.id)?.key
-    const rest = makeRoom(notes, melody, start, len), note = { start, len, key, ...mine() }, id = old?.id ?? nextId(notes)
-    g.ids.add(id)
-    lay({ ...note, id, line: old ? old.line : lineFor(rest, note) }, rest, sounded)
+  /** Is there a note of the melody, other than `but`, that was drawn in this box or sounds where a note from here would land? */
+  const isTaken = ({ start, len }: { start: number; len: number }, key: number, but?: number) => {
+    const { rules, melody, song } = get(), lands = applyRules([{ id: 0, start, len, key, ...mine() }], ruleSong(song), rules)[0].key
+    return placed().some((n) => n.id !== but && melodyOf(n) === melody && (n.key === lands || n.drawn === key) && n.start < start + len && n.start + n.len > start)
   }
-  const dab = (g: Stroke, { start, len }: { start: number; len: number }, key: number) => {
-    const { rules, melody, song: now } = get(), note = { id: nextId(now.notes), start, len, key, ...mine() }
-    const lands = applyRules([note], ruleSong(now), rules)[0].key
-    if (placed().some((n) => melodyOf(n) === melody && (n.key === lands || n.drawn === key) && n.start < start + len && n.start + n.len > start)) return
+  /** The stroke's one note at this step, which follows the mouse up and down. Other strokes stay as they are. */
+  const only = (g: Stroke, place: { start: number; len: number }, key: number) => {
+    const { notes } = get().song, old = notes.find((n) => g.ids.has(n.id) && n.start === place.start)
+    if (!old) return dab(g, place, key)
+    if (old.key === key || isTaken(place, key, old.id)) return
+    lay({ ...old, key }, notes.filter((n) => n !== old), placed().find((n) => n.id === old.id)?.key)
+  }
+  const dab = (g: Stroke, place: { start: number; len: number }, key: number) => {
+    if (isTaken(place, key)) return
+    const { notes } = get().song, note = { id: nextId(notes), ...place, key, ...mine() }
     // it carries on a line of this stroke, or starts a new one above or below
-    const line = carriedOn(now.notes.filter((n) => g.ids.has(n.id)), note) ?? newLine(now.notes)
+    const line = carriedOn(notes.filter((n) => g.ids.has(n.id)), note) ?? newLine(notes)
     g.ids.add(note.id)
-    lay({ ...note, line }, now.notes)
+    lay({ ...note, line }, notes)
   }
   /** Adds a painted note, with an outline if it snaps, and plays it unless it was `sounded` already. */
   const lay = (note: Note, rest: Note[], sounded?: number) => {
