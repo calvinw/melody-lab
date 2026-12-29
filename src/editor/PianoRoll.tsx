@@ -442,9 +442,9 @@ export function PianoRoll() {
 
   const part = s.loop && loop
 
-  // the bar numbers: drag across them for a new loop, drag either end to change it, click a bar to loop it. A click
-  // on the loop itself takes it away. Nothing changes until the mouse moves or lets go.
-  const sweep = useRef<{ x: number; anchor: number; edge: boolean; moved: boolean; was: State['loop'] } | null>(null)
+  // the bar numbers: drag across them for a new loop, drag either end to change it, click a bar to loop it. Dragging
+  // the loop by its middle moves it, and a click on it takes it away. Nothing changes until the mouse moves or lets go.
+  const sweep = useRef<{ x: number; anchor: number; edge: boolean; whole: [number, number] | null; moved: boolean; was: State['loop'] } | null>(null)
   const along = (e: RPointer<HTMLDivElement>) => e.clientX - e.currentTarget.getBoundingClientRect().left
   const beatAt = (px: number) => Math.max(0, Math.min(end, Math.round(((px / width) * end) / PPQ) * PPQ))
   /** The loop's end under the mouse: 0 for the left one, 1 for the right one. */
@@ -453,22 +453,30 @@ export function PianoRoll() {
     const [l, r] = part.map((t) => Math.abs(px - x(t)))
     return Math.min(l, r) > 9 ? null : l < r ? 0 : 1
   }
+  const onLoop = (px: number) => { const t = (px / width) * end; return part && t >= part[0] && t < part[1] ? part : null }
   const ruler = {
     onPointerDown(e: RPointer<HTMLDivElement>) {
       if (e.button !== 0) return
       e.currentTarget.setPointerCapture(e.pointerId)
       const px = along(e), edge = edgeAt(px)
-      sweep.current = { x: px, anchor: edge === null ? beatAt(px) : part![1 - edge], edge: edge !== null, moved: false, was: get().loop }
+      sweep.current = { x: px, anchor: edge === null ? beatAt(px) : part![1 - edge], edge: edge !== null, whole: edge === null ? onLoop(px) : null, moved: false, was: get().loop }
     },
     onPointerMove(e: RPointer<HTMLDivElement>) {
       const w = sweep.current, px = along(e)
       if (!w) {
-        e.currentTarget.style.cursor = edgeAt(px) === null ? 'pointer' : 'ew-resize'
+        e.currentTarget.style.cursor = edgeAt(px) !== null ? 'ew-resize' : onLoop(px) ? 'grab' : 'pointer'
         return
       }
       if (!w.moved && Math.abs(px - w.x) < 4) return
       w.moved = true
-      e.currentTarget.style.cursor = 'ew-resize'
+      e.currentTarget.style.cursor = w.whole ? 'grabbing' : 'ew-resize'
+      if (w.whole) {
+        // held by its middle it moves as it is: whole bars go from bar to bar, anything else by beats
+        const [from, to] = w.whole, unit = from % BAR === 0 && to % BAR === 0 ? BAR : PPQ
+        const at = clamp(from + Math.round((((px - w.x) / width) * end) / unit) * unit, 0, end - (to - from))
+        set({ loop: [at, at + to - from], message: '' })
+        return
+      }
       let to = beatAt(px)
       // never shorter than a beat
       if (to === w.anchor) to += (px < x(w.anchor) && to > 0) || to === end ? -PPQ : PPQ
@@ -479,7 +487,7 @@ export function PianoRoll() {
       sweep.current = null
       if (!w || w.moved) return
       const tick = (w.x / width) * end, bar = clamp(Math.floor(tick / BAR), 0, song.bars - 1) * BAR
-      if (w.edge || (part && tick >= part[0] && tick < part[1])) clearLoop()
+      if (w.edge || w.whole) clearLoop()
       else set({ loop: [bar, bar + BAR], message: '' })
     },
     onPointerCancel() {
@@ -499,7 +507,7 @@ export function PianoRoll() {
             <div className="relative" style={{ height: LANE }}>
               {song.chords.map((c, i) => <ChordPicker key={i} bar={i} chord={c} left={x(i * BAR)} width={x(BAR)} />)}
             </div>
-            <div {...ruler} className="relative cursor-pointer touch-none border-b border-[#0e1519] bg-[#1d282f]" style={{ height: RULER }} data-testid="ruler" title={part ? 'Click the loop to remove it (Esc), or drag its ends to change it' : 'Drag to loop a stretch, or click a bar'}>
+            <div {...ruler} className="relative cursor-pointer touch-none border-b border-[#0e1519] bg-[#1d282f]" style={{ height: RULER }} data-testid="ruler" title={part ? 'Drag the loop to move it, or its ends to change it. Click it to remove it (Esc)' : 'Drag to loop a stretch, or click a bar'}>
               {part && <div data-testid="stretch" className="absolute inset-y-0 rounded-sm border-x-6 border-foreground bg-foreground/20" style={{ left: x(part[0]), width: x(part[1] - part[0]) }}>
                 {x(part[1] - part[0]) > 40 && (
                   <button type="button" aria-label="Remove loop" onPointerDown={(e) => e.stopPropagation()} onClick={clearLoop}

@@ -20,7 +20,8 @@ chords from the root, the 3rd or the 5th, or Smooth, where each stays as close a
 sound, the bright blocks and the MIDI file, not where notes snap.
 
 **Looping:** the whole song, unless a stretch is marked. Drag across the bar numbers to mark one, drag either end to change
-it, or click a bar to loop it. Clicking the loop, its x or Esc removes it.
+it, or click a bar to loop it. Dragging it by the middle moves
+it: by bars when it is whole bars, otherwise by beats. Clicking the loop, its x or Esc removes it.
 
 **Editing:** draw, paint, select and delete tools; move, lengthen, move a whole melody up or down (its drawn shape shifts, then the rules fit it again), with ghosts of the old places that fade out, copy, paste, repeat, octave and pitch steps, undo and
 redo. Keys follow LYNX SHARE and FL Studio (the Shortcuts button lists them). Work is kept in the browser.
