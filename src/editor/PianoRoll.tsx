@@ -7,7 +7,7 @@ import { endOf, get, hold, holding, live, loopOf, placed, release, ruleSong, set
 import { chordColor, LINES, NOTES, ROWS } from './colors.ts'
 import { ChordPicker } from './ChordPicker.tsx'
 import { toggleFree } from './actions.ts'
-import { makeRoom, move, nextId, paste, resize } from './ops.ts'
+import { move, nextId, paste, resize } from './ops.ts'
 
 const ROW = 18, KEYS = 54, LANE = 34, RULER = 26
 const HEIGHT = (TOP - LOW + 1) * ROW
@@ -40,8 +40,8 @@ const Grid = memo(function Grid({ width, end, step, chords, tonic, mode, lit, ro
   return <g>{rows}{blocks}{lines}{names}</g>
 })
 
-/** One stroke of the Paint tool; `line` when it lays down a rhythm. */
-interface Stroke { painted: Set<number>; places: { start: number; len: number }[]; line: boolean; tick: number; row: number }
+/** One stroke of the Paint tool. */
+interface Stroke { painted: Set<number>; places: { start: number; len: number }[]; tick: number; row: number }
 type Gesture =
   | { kind: 'move'; notes: Note[]; ids: Set<number>; shown: Map<number, number>; tick: number; row: number; heard: number | null; armed: boolean }
   | { kind: 'resize'; notes: Note[]; ids: Set<number>; grabbed: Note }
@@ -122,8 +122,8 @@ export function PianoRoll() {
   }
   const floor = (t: number) => Math.floor(t / get().step) * get().step
   const erase = (id: number) => live(get().song.notes.filter((n) => n.id !== id), { selected: new Set([...get().selected].filter((i) => i !== id)) })
-  /** Paints a note in each place the mouse crosses, at the height it had there. With a rhythm chosen the notes make one
-   *  line, taking the place of what was there; otherwise they go over it, and a pitch already sounding is left alone. */
+  /** Paints a note in each place the mouse crosses, at the height it had there, on top of what is there; a pitch already
+   *  sounding is left alone. A note that snaps leaves an outline where the mouse was. */
   const paintAt = (g: Stroke, tick: number, row: number) => {
     const { rules, melody } = get(), was = { tick: g.tick, row: g.row }, back = tick < was.tick
     const crossed = g.places.filter((p) => p.start <= Math.max(tick, was.tick) && p.start + p.len > Math.min(tick, was.tick))
@@ -136,10 +136,13 @@ export function PianoRoll() {
       const key = tick === was.tick ? row : Math.round(was.row + ((row - was.row) * (entered - was.tick)) / (tick - was.tick))
       const now = get().song, note = { id: nextId(now.notes), start, len, key, ...mine() }
       const lands = applyRules([note], ruleSong(now), rules)[0].key
-      if (!g.line && placed().some((n) => melodyOf(n) === melody && n.key === lands && n.start < start + len && n.start + n.len > start)) continue
-      live([...(g.line ? makeRoom(now.notes, melody, start, len) : now.notes), note], workAt(start))
+      if (placed().some((n) => melodyOf(n) === melody && n.key === lands && n.start < start + len && n.start + n.len > start)) continue
+      const { trace } = get()
+      live([...now.notes, note], { trace, ...workAt(start) })
       const n = placed().find((o) => o.id === note.id)
-      if (n) hear(n.key)
+      if (!n) continue
+      if (n.key !== n.drawn) set({ trace: new Set([...trace, n.id]) })
+      hear(n.key)
     }
   }
   /** Where a stroke of the Paint tool puts its notes: a new rhythm each time, or one length after another. */
@@ -190,7 +193,7 @@ export function PianoRoll() {
       return
     }
     if (st.tool === 'paint') {
-      const g = { kind: 'paint' as const, painted: new Set<number>(), places: places(), line: st.paint !== 'last', tick: at.tick, row: at.row }
+      const g = { kind: 'paint' as const, painted: new Set<number>(), places: places(), tick: at.tick, row: at.row }
       gesture.current = g
       set({ selected: new Set() })
       return paintAt(g, at.tick, at.row)
@@ -350,12 +353,13 @@ export function PianoRoll() {
                   </g>
                 )
               })}
-              {s.trace && s.rules.snap && (
-                <g key={notes.map((n) => `${n.id}:${n.start}:${n.drawn}`).join()} className="ghosts" pointerEvents="none" data-testid="traces" onAnimationEnd={() => set({ trace: false })}>
-                  {notes.filter((n) => n.drawn !== n.key).map((n) => {
+              {s.trace.size > 0 && s.rules.snap && (
+                <g pointerEvents="none" data-testid="traces">
+                  {notes.filter((n) => s.trace.has(n.id) && n.drawn !== n.key).map((n) => {
                     const at = { x: x(n.start) + 1.5, y: yOf(n.drawn) + 1.5, width: Math.max(4, x(n.len) - 3), height: ROW - 3, rx: 3, fill: 'none' }
                     // black under white dashes, to show on any row
-                    return <g key={n.id} data-trace={n.drawn}><rect {...at} stroke="#000" strokeWidth={1.5} /><rect {...at} stroke="#fff" strokeDasharray="4 3" /></g>
+                    // each fades on its own, so a stroke leaves a trail
+                    return <g key={n.id} className="ghosts" data-trace={n.drawn} onAnimationEnd={() => set({ trace: new Set([...get().trace].filter((i) => i !== n.id)) })}><rect {...at} stroke="#000" strokeWidth={1.5} /><rect {...at} stroke="#fff" strokeDasharray="4 3" /></g>
                   })}
                 </g>
               )}

@@ -25,7 +25,7 @@ loop, drag either end to change it, or click a bar to loop it.
 redo. Keys follow LYNX SHARE and FL Studio (the Shortcuts button lists them). Work is kept in the browser.
 
 **Paint rhythm:** the Paint tool lays down notes as long as the last one, or a calm, medium or busy rhythm at the heights
-the mouse draws, new with each stroke. A rhythm makes one line: it takes the place of what the current melody had there.
+the mouse draws, new with each stroke. It goes on top of what is there.
 A stroke that starts on a note moves that note instead.
 
 **Two melodies:** keys or buttons 1 and 2 choose which melody new notes go to, and move selected notes to it. Each has its
@@ -53,13 +53,12 @@ has something to do.
 
 ## Decisions, and why
 
-- **Snapping moves the notes for good.** We tried always keeping an unsnapped version behind the scenes and dropped it
-  as more than was needed. Now:
-  - Turning snap on moves the notes that don't fit. Outlines show where they were, then fade out.
-  - Undo puts them back and turns snap off again.
-  - Turning snap off leaves every note where it is, so you can draw more and snap again.
-  - While snap stays on, the app remembers where each note was put. That lets D in a quick C D E find its place once E is
-    drawn.
+- **The snap is a view of the melody as drawn.** Until 2026-12-29 switching it off made the snapped notes permanent, which
+  was simpler. Painting, copying and changing chords made the original worth keeping:
+  - Every note keeps the pitch it was drawn at. Off shows those, to edit or copy; on fits them to the chords again.
+  - Fading outlines show what moved, either way, and also for notes that are painted, pasted or random.
+  - Copies carry the drawn pitches, and a random melody leaves the other notes' originals alone.
+  - Keep snapped notes makes the snapped version the original. Freeing a note also fixes it where it sounds.
 - **No outline under the mouse before drawing,** and no lasting display of where notes came from.
 - **Random melodies don't fit the chords on purpose.** They first used only chord and passing notes, which left the snap
   nothing to show. Then they used any pitch at all, and now any note of the key.

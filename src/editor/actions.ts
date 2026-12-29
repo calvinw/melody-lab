@@ -36,6 +36,7 @@ function add(clip: Clip, at: number, full: string) {
   const { song } = get(), out = paste(song.notes, clip, at, endOf(song))
   if (!out.ids.size) return say(full)
   edit({ notes: out.notes }, { selected: out.ids, ...workAt(at) })
+  traceSnapped(out.ids)
   if (out.ids.size < clip.length) say(`${count(clip.length - out.ids.size)} fell past the last bar and were left out.`)
 }
 /** At the start of a stretch picked on the ruler; otherwise in the bar after the notes that were copied. */
@@ -80,16 +81,28 @@ export function moveMelody(dir: 1 | -1, octave: boolean) {
   set({ reveal: [Math.min(...keys), Math.max(...keys)] })
   hear(keys[0], melody)
 }
-/** On: the notes go to the chords, with outlines where they were. Off: they stay where they are. Either is one undo step. */
+/** On: the notes go to the chords. Off: they go back to where they were drawn. Marks where each one was. */
 export function setSnap(snap: boolean) {
   const { song, rules } = get()
   if (holding() || snap === rules.snap) return
-  edit(snap ? {} : { notes: settle(song.notes, shown()) }, { rules: { ...rules, snap }, trace: snap })
-  if (snap) sayMoved(' Undo puts them back.')
+  const before = placed()
+  edit({ notes: song.notes }, { rules: { ...rules, snap } })
+  if (snap) return traceSnapped(new Set(before.map((n) => n.id)), ' Switch the snap off to see them as drawn.')
+  leaveGhosts(before)
+  const back = get().ghosts.length
+  if (back) say(`${count(back)} back where ${back === 1 ? 'it was' : 'they were'} drawn. Switch the snap on to fit the chords again.`)
 }
-function sayMoved(more = '') {
-  const moved = placed().filter((n) => n.key !== n.drawn).length
-  if (moved) say(`${count(moved)} moved to fit the chords. The fading outlines show where they were.${more}`)
+/** Outlines, for a moment, where these notes were drawn if the snap moved them. */
+function traceSnapped(ids: ReadonlySet<number>, more = '') {
+  const moved = placed().filter((n) => ids.has(n.id) && n.key !== n.drawn)
+  if (!get().rules.snap || !moved.length) return
+  set({ trace: new Set(moved.map((n) => n.id)), message: `${count(moved.length)} moved to fit the chords. The fading outlines show where.${more}` })
+}
+/** Makes the snapped pitches the melody's own, in place of the ones it was drawn with. */
+export function keepSnapped() {
+  const { song } = get(), moved = placed().filter((n) => n.key !== n.drawn).length
+  if (holding() || !moved) return
+  edit({ notes: settle(song.notes, shown()) }, { message: `Kept. ${count(moved)} now ${moved === 1 ? 'belongs' : 'belong'} where the snap put ${moved === 1 ? 'it' : 'them'}. Undo brings the drawn pitches back.` })
 }
 /** Frees the notes, or snaps them again when they are all free already. */
 export function toggleFree(ids: ReadonlySet<number> = get().selected) {
@@ -134,12 +147,12 @@ export function randomBars(): [number, number] {
 }
 /** Any notes of the key, for the current melody; the other one stays. With the snap on they land snapped, with outlines where they were. */
 export function randomise() {
-  const { song, feel, rules, melody } = get(), [from, to] = randomBars()
-  // the notes that stay are settled first, so only the new ones get an outline
-  const kept = settle(song.notes, shown()).filter((n) => melodyOf(n) !== melody || n.start < from * BAR || n.start >= to * BAR)
+  const { song, feel, melody } = get(), [from, to] = randomBars()
+  const kept = song.notes.filter((n) => melodyOf(n) !== melody || n.start < from * BAR || n.start >= to * BAR)
   let id = nextId(song.notes)
-  edit({ notes: [...kept, ...randomMelody(ruleSong(song), from, to, feel).map((n) => ({ ...n, id: id++, melody: melody === 1 ? undefined : melody }))] }, { selected: new Set(), trace: rules.snap })
-  if (rules.snap) sayMoved()
+  const fresh = randomMelody(ruleSong(song), from, to, feel).map((n) => ({ ...n, id: id++, melody: melody === 1 ? undefined : melody }))
+  edit({ notes: [...kept, ...fresh] }, { selected: new Set() })
+  traceSnapped(new Set(fresh.map((n) => n.id)))
 }
 export const clear = () => edit({ notes: [] }, { selected: new Set(), message: 'Cleared. Undo brings it back.' })
 

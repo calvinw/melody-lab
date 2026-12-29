@@ -42,8 +42,8 @@ export interface State {
   lastLen: number
   selected: ReadonlySet<number>
   playing: boolean
-  /** Snap was just switched on: outline where the notes were; the outlines fade out. */
-  trace: boolean
+  /** notes just snapped: an outline where each was drawn, which fades out */
+  trace: ReadonlySet<number>
   message: string
   /** the lowest and highest pitch the piano roll should bring into view */
   reveal: [number, number] | null
@@ -61,6 +61,7 @@ const firstSong: SongState = {
 /** Where the knobs start. The limiter keeps all of them at full from distorting. */
 export const VOLUME: Record<Track, number> = { 1: 0.8, 2: 0.8, chords: 0.6 }
 export const SIDE = 330, SIDE_MIN = 320
+const NONE: ReadonlySet<number> = new Set()
 const KEY = 'melody-lab-1'
 const saved = (): Partial<State> => {
   try {
@@ -71,9 +72,9 @@ const saved = (): Partial<State> => {
 let state: State = {
   song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', paint: 'last', melody: 1, showRoots: false, showPlayed: true, hearEdits: true, tab: 'settings', volume: VOLUME, sounds: { 1: 'epiano', 2: 'flute' }, chordSound: 'pad', side: SIDE,
   loopMode: 'all', range: [0, BAR], tool: 'draw', lastLen: PPQ, ...saved(),
-  on: { 1: true, 2: true, chords: true }, selected: new Set(), playing: false, trace: false, message: '', reveal: null, ghosts: [],
+  on: { 1: true, 2: true, chords: true }, selected: new Set(), playing: false, trace: NONE, message: '', reveal: null, ghosts: [],
 }
-/** Undo brings back the snap switch too, so undoing a snap shows the notes as they were laid down. */
+/** Undo brings back the snap switch too, so undoing goes back to what was on the screen. */
 interface Step { song: SongState; snap: boolean }
 const here = (): Step => ({ song: state.song, snap: state.rules.snap })
 let past: Step[] = [], future: Step[] = [], held: SongState | null = null
@@ -98,11 +99,11 @@ export const useStore = () => useSyncExternalStore((l) => { listeners.add(l); re
 export function edit(change: Partial<SongState>, more: Partial<State> = {}) {
   past = [...past.slice(-199), here()]
   future = []
-  set({ message: '', trace: false, ghosts: [], ...more, song: { ...state.song, ...change } })
+  set({ message: '', trace: NONE, ghosts: [], ...more, song: { ...state.song, ...change } })
 }
 /** A mouse gesture is one undo step however far it goes: hold, then live() as often as needed, then release. */
 export const hold = () => { held = state.song }
-export const live = (notes: Note[], more: Partial<State> = {}) => set({ message: '', trace: false, ghosts: [], ...more, song: { ...state.song, notes } })
+export const live = (notes: Note[], more: Partial<State> = {}) => set({ message: '', trace: NONE, ghosts: [], ...more, song: { ...state.song, notes } })
 export function release(keep = true) {
   if (!held) return
   const before = held
@@ -117,7 +118,7 @@ export const holding = () => held !== null
 export const canUndo = () => past.length > 0
 export const canRedo = () => future.length > 0
 const goTo = ({ song, snap }: Step, message: string) =>
-  set({ song, rules: { ...state.rules, snap }, selected: new Set(), trace: false, ghosts: [], message })
+  set({ song, rules: { ...state.rules, snap }, selected: new Set(), trace: NONE, ghosts: [], message })
 export function undo() {
   const step = past.at(-1)
   if (!step || held) return

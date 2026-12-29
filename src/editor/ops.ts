@@ -1,6 +1,6 @@
-// What the keys and the mouse do to notes. While the snap is on, a note's `key` is where it was laid down and the rules
-// decide where it sounds, so a passing note can find its place once the note after it is drawn. Switching the snap off
-// settles the notes where they sound.
+// What the keys and the mouse do to notes. A note's `key` is where it was laid down, and stays so. While the snap is on the
+// rules decide where it sounds, so a passing note can find its place once the note after it is drawn, and switching the
+// snap off shows the melody as it was drawn. `settle` makes the snapped pitches the notes' own.
 import { applyRules, type Placed, type Rules, type Song } from '../rules/rules.ts'
 import { BAR, melodyOf, PPQ, type Melody, type Note } from '../rules/theory.ts'
 
@@ -42,13 +42,6 @@ export function translate(notes: Note[], melody: Melody, dir: 1 | -1, octave: bo
   const heard = applyRules(next.filter((n) => n.start < end), song, rules).filter((n) => melodyOf(n) === melody)
   return heard.some((n) => (dir > 0 ? n.key > top : n.key < low)) ? null : next
 }
-
-/** Clears a stretch of one melody for a new note: notes that start in it go, one that reaches into it is cut short. */
-export const makeRoom = (notes: Note[], melody: Melody, start: number, len: number): Note[] =>
-  notes.flatMap((n) => {
-    if (melodyOf(n) !== melody || n.start >= start + len || n.start + n.len <= start) return [n]
-    return n.start < start ? [{ ...n, len: start - n.start }] : []
-  })
 
 export const resize = (notes: Note[], ids: Ids, by: number, min: number, end: number): Note[] =>
   notes.map((n) => ids.has(n.id) ? { ...n, len: Math.max(Math.min(min, n.len), Math.min(n.len + by, end - n.start)) } : n)

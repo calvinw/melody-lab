@@ -40,9 +40,9 @@ Times there are in beats and every case is in C major. In the code, times are ti
 
 A **free** note is outside the rules and stays where it was put.
 
-Switching the snap on moves the notes and outlines where they were for a moment; undo puts them back. While it is
-on, a note's drawn pitch is remembered, so a passing note finds its place once the note after it is drawn. Switching the
-snap off leaves every note where it sounds.
+A note remembers the pitch it was drawn at. The snap only decides where it sounds, so switching the snap off shows the
+melody as drawn, and switching it on fits it to the chords again. Copies carry the drawn pitches. **Keep snapped notes**
+makes the snapped pitches the melody's own.
 
 ## GitHub Pages
 
