@@ -1,7 +1,7 @@
 // The keyboard, as in LYNX SHARE and FL Studio: Cmd on a Mac (Ctrl also works), Ctrl elsewhere.
 import { useEffect } from 'react'
 import { toggle } from '../player.ts'
-import { holding, redo, set, undo } from '../store.ts'
+import { get, holding, redo, set, undo } from '../store.ts'
 import * as act from './actions.ts'
 import { view } from './view.ts'
 
@@ -39,6 +39,7 @@ export function useKeys() {
       const on: Record<string, () => void> = {
         p: () => set({ tool: 'draw' }), b: () => set({ tool: 'paint' }), d: () => set({ tool: 'erase' }), e: () => set({ tool: 'select' }),
         f: () => act.toggleFree(), 1: () => act.chooseMelody(1), 2: () => act.chooseMelody(2),
+        s: () => set({ sideHidden: !get().sideHidden }),
         PageUp: () => view.zoom(1.25), PageDown: () => view.zoom(1 / 1.25),
         Delete: act.removeNotes, Backspace: act.removeNotes,
       }

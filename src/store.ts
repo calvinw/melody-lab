@@ -40,6 +40,8 @@ export interface State {
   chordSound: ChordSound
   /** the sidebar's width in pixels */
   side: number
+  /** the sidebar is put away */
+  sideHidden: boolean
   loopMode: LoopMode
   range: [number, number]
   tool: Tool
@@ -76,7 +78,7 @@ const saved = (): Partial<State> => {
 /** On a phone the brush comes first, one note at a time. */
 const phone = window.matchMedia(SMALL).matches
 let state: State = {
-  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', paint: 'last', single: phone, melody: 1, showRoots: false, showPlayed: true, hearEdits: true, tab: 'settings', volume: VOLUME, sounds: { 1: 'epiano', 2: 'flute' }, chordSound: 'pad', side: SIDE,
+  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', paint: 'last', single: phone, melody: 1, showRoots: false, showPlayed: true, hearEdits: true, tab: 'settings', sideHidden: false, volume: VOLUME, sounds: { 1: 'epiano', 2: 'flute' }, chordSound: 'pad', side: SIDE,
   loopMode: 'all', range: [0, BAR], tool: phone ? 'paint' : 'draw', lastLen: PPQ, ...saved(),
   on: { 1: true, 2: true, chords: true }, selected: new Set(), playing: false, trace: NONE, message: phone ? 'One finger paints. Two fingers move around and zoom.' : '', reveal: null, ghosts: [],
 }

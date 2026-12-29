@@ -1,5 +1,5 @@
 import { type CSSProperties, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, Brush, ChevronsDown, ChevronsUp, Download, Eraser, Keyboard, Pencil, Play, Redo2, Shuffle, Square, SquareDashedMousePointer, Trash2, Undo2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Brush, ChevronsDown, ChevronsUp, Download, Eraser, Keyboard, PanelRightClose, PanelRightOpen, Pencil, Play, Redo2, Shuffle, Square, SquareDashedMousePointer, Trash2, Undo2 } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -38,6 +38,7 @@ const KEYS: [string, string][] = [
   ['Shift ↑ ↓', 'Next pitch up or down'], [`${cmd} ↑ ↓`, 'Up or down an octave'], [`${alt}↑ ↓`, 'Move the whole melody up or down: about one chord note, or a semitone with Snap to chords off'], [`${alt}Shift ↑ ↓`, 'Move the whole melody an octave'], ['Shift ← →', 'Move by one grid step'], ['Shift Q', 'Move note starts to the grid'],
   [`${cmd} wheel, or pinch`, 'Zoom in or out (PageUp, PageDown)'], [`${cmd} ${alt}wheel`, 'Taller or shorter rows'], ['Shift 1  2  4', 'Show one bar, four bars, or all of them'],
   ['Strip above the piano roll', 'Drag the box to scroll, its ends to zoom; double-click to show everything'],
+  ['S', 'Hide or show the sidebar'],
   ['Drag across the bar numbers', 'Loop that stretch; drag either end to change it'], ['Click a bar number', 'Loop that bar; click again for the whole song'],
   [`${cmd} Enter`, 'Loop around the selected notes'], ['Space', 'Play or stop'], [`${cmd}Z  ${cmd}Shift Z`, 'Undo, redo'], ['1  2', 'Draw in melody 1 or 2; selected notes move to it'], ['P  B  E  D', 'Draw, Paint, Select, Delete tools'],
 ]
@@ -77,6 +78,7 @@ function Desktop() {
             </DialogContent>
           </Dialog>
           <Button variant="secondary" onClick={act.download}><Download />MIDI</Button>
+          <Button variant="secondary" aria-expanded={!s.sideHidden} title={`${s.sideHidden ? 'Show' : 'Hide'} the sidebar (S)`} onClick={() => set({ sideHidden: !s.sideHidden })}>{s.sideHidden ? <PanelRightOpen /> : <PanelRightClose />}{s.sideHidden ? 'Show sidebar' : 'Hide sidebar'}</Button>
         </div>
       </header>
 
@@ -107,9 +109,9 @@ function Desktop() {
         </div>
       </div>
 
-      <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_clamp(320px,var(--side),50vw)] gap-3" style={{ '--side': `${s.side}px` } as CSSProperties}>
+      <main className={`grid min-h-0 flex-1 gap-3 ${s.sideHidden ? 'grid-cols-[minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)_clamp(320px,var(--side),50vw)]'}`} style={{ '--side': `${s.side}px` } as CSSProperties}>
         <div className="min-h-0"><PianoRoll /></div>
-        <div className="relative min-h-0"><SideHandle /><Tabs.Root asChild value={s.tab} onValueChange={(tab) => set({ tab: tab as Tab })}><aside className="flex h-full flex-col gap-2.5 overflow-auto rounded-lg border border-white/10 bg-card p-4" aria-label="Settings">
+        {!s.sideHidden && <div className="relative min-h-0"><SideHandle /><Tabs.Root asChild value={s.tab} onValueChange={(tab) => set({ tab: tab as Tab })}><aside className="flex h-full flex-col gap-2.5 overflow-auto rounded-lg border border-white/10 bg-card p-4" aria-label="Settings">
           <Tabs.List className="grid shrink-0 grid-cols-2 rounded-md border border-white/10 bg-background p-0.5" aria-label="Sidebar">
             {([['settings', 'Settings'], ['chords', 'Chords']] as const).map(([t, name]) => <Tabs.Trigger key={t} value={t} className="rounded-sm py-1 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:bg-foreground data-[state=active]:text-background">{name}</Tabs.Trigger>)}
           </Tabs.List>
@@ -117,7 +119,7 @@ function Desktop() {
           <Tabs.Content value="settings" className="flex flex-col gap-2.5 outline-none">
           <SettingsPanel />
           </Tabs.Content>
-        </aside></Tabs.Root></div>
+        </aside></Tabs.Root></div>}
       </main>
       <footer className="flex flex-wrap justify-between gap-x-6 text-sm text-muted-foreground">
         <p role="status">{s.message || `${notes.length} notes, ${steps} of them passing or neighbor notes.${s.selected.size ? ` ${s.selected.size} selected.` : ''}`}</p>
