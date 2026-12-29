@@ -1,6 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointer, type ReactNode } from 'react'
 import { X } from 'lucide-react'
-import { endLive, goLive, hear, playLive, playRhythm, position, preview, wake } from '../player.ts'
+import { endLive, goLive, hear, letGo, playLive, playRhythm, position, preview, wake } from '../player.ts'
 import { chordHits, type Hit } from '../rules/comping.ts'
 import { paintRhythm, type Feel } from '../rules/generate.ts'
 import { applyRules } from '../rules/rules.ts'
@@ -11,6 +11,7 @@ import { ChordPicker } from './ChordPicker.tsx'
 import { clearLoop, toggleFree } from './actions.ts'
 import { Overview } from './Overview.tsx'
 import { Fingers, HOLD, type Does } from './fingers.ts'
+import { hands, LETTERS } from './hands.ts'
 import { SMALL, useSmall } from './useMedia.ts'
 import { anchored, BAR_MAX, clamp, follow, ROW_MAX, ROW_MIN, view, wheelZoom } from './view.ts'
 import { carriedOn, lineFor, move, newLine, nextId, paste, resize } from './ops.ts'
@@ -51,7 +52,7 @@ const Grid = memo(function Grid({ width, row: ROW, end, step, chords, tonic, mod
 })
 
 /** A note played with the Live tool. It is only on the screen, for a moment. */
-interface Played { id: number; start: number; len: number; key: number; drawn: number; melody: Melody; held: boolean }
+interface Played { id: number; start: number; len: number; key: number; drawn: number; melody: Melody; held: string | null }
 /** One stroke of the Paint tool: where its notes can start, the ones it has laid down, and where the mouse was (`y` in rows from the top). */
 interface Stroke { places: { start: number; len: number }[]; ids: Set<number>; tick: number; y: number }
 const pressAt = (p: { x: number; y: number }): Press => ({ clientX: p.x, clientY: p.y, button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false })
@@ -77,6 +78,8 @@ export function PianoRoll() {
   const ROW = Math.round(zoom.row ?? usual), HEIGHT = COUNT * ROW, yOf = (k: number) => (TOP - k) * ROW
   const [landed, setLanded] = useState<string | null>(null), touching = useRef(false), byHand = useRef(false)
   const [lives, setLives] = useState<Played[]>([]), [bar0, setBar0] = useState<number | null>(null), liveId = useRef(0)
+  // for keys, which have no place on the piano roll: the keys held, and the bar they play in while the song is stopped
+  const down0 = useRef(new Map<string, { row: number; key: number }>()), trail = useRef(0), steady = useRef(false), [home, setHome] = useState(0)
   const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
   const pressed = useRef<(number | null)[]>([]) // the notes under the last two presses, for the double click
   const { song } = s, end = endOf(song), notes = stacked(s), loop = loopOf(s)
@@ -218,33 +221,90 @@ export function PianoRoll() {
     if (g && g.start === start && g.key === key) { gesture.current = { ...g, row, y: TOP - row }; return }
     const rhythm = g ? g.rhythm : paint !== 'last', bar = Math.floor(start / BAR)
     gesture.current = { kind: 'live', start, y: TOP - row, row, key, rhythm }
-    if (!get().playing) setBar0(bar)
+    setHome(bar)
+    goLive(bar)
     if (!rhythm) {
-      playLive(key, bar)
+      playLive(key)
       return show(step)
     }
-    if (g) return goLive(bar)
+    if (g) return
     playRhythm(paintRhythm(paint as Feel, bars), bars * BAR, (len) => {
       show(len)
-      const now = gesture.current as Gesture & { kind: 'live' }
-      return { key: now.key, bar: Math.floor(now.start / BAR) }
+      return (gesture.current as Gesture & { kind: 'live' }).key
     })
   }
   /** Shows the note that is played live now. */
   const show = (len: number) => {
     const g = gesture.current
     if (g?.kind !== 'live') return
-    const { start, key, row } = g, { melody } = get()
-    if (touching.current) setLanded(keyLabel(key))
-    const id = ++liveId.current
-    setLives((l) => [...l.slice(-60).filter((n) => n.key !== key || n.start !== start).map((n) => (n.held ? { ...n, held: false } : n)), { id, start, len: Math.min(len, end - start), key, drawn: row, melody, held: true }])
+    if (touching.current) setLanded(keyLabel(g.key))
+    showNote('hand', g.start, len, g.key, g.row)
   }
+  const showNote = (by: string, start: number, len: number, key: number, row: number) => {
+    const { melody } = get(), id = ++liveId.current
+    setLives((l) => [...l.slice(-60).filter((n) => n.key !== key || n.start !== start).map((n) => (n.held === by ? { ...n, held: null } : n)), { id, start, len: Math.min(len, end - start), key, drawn: row, melody, held: by }])
+  }
+
   const stopLive = () => {
     gesture.current = null
     endLive()
-    if (!get().playing) setBar0(null)
-    setLives((l) => l.map((n) => (n.held ? { ...n, held: false } : n)))
+    down0.current.clear()
+    setLives((l) => l.map((n) => (n.held ? { ...n, held: null } : n)))
   }
+
+  /** Where a key plays, `wait` seconds from now: at the playhead, or in the bar chosen while the song is stopped, a step further each time. */
+  const keyTick = (wait = 0) => position(wait + 0.005) ?? Math.min(home, song.bars - 1) * BAR + ((trail.current++ * get().step) % BAR)
+  const strikeKey = (id: string, len: number, tick: number) => {
+    const k = down0.current.get(id)!, { step } = get()
+    k.key = landing(k.row, tick)
+    showNote(steady.current ? 'hand' : id, Math.floor(tick / step) * step, len, k.key, k.row)
+    // up or down to it, if it is out of sight
+    const el = scroller.current!, top = yOf(k.key), high = el.clientHeight - LANE - RULER
+    if (top < el.scrollTop) el.scrollTop = Math.max(0, top - 2 * ROW)
+    else if (top + ROW > el.scrollTop + high) el.scrollTop = top + 3 * ROW - high
+    return k.key
+  }
+  const keyDown = (id: string, played: number) => {
+    if (gesture.current || down0.current.has(id)) return
+    let row = played
+    while (row > TOP) row -= 12
+    while (row < LOW) row += 12
+    const { playing, paint, step } = get(), first = !down0.current.size
+    down0.current.set(id, { row, key: row })
+    if (first) {
+      if (!playing) goLive(Math.min(home, song.bars - 1))
+      steady.current = paint !== 'last'
+      // a rhythm goes on while any key is held, on the one pressed last
+      if (steady.current) return playRhythm(paintRhythm(paint as Feel, song.bars), song.bars * BAR, (len, wait) => strikeKey([...down0.current.keys()].at(-1)!, len, keyTick(wait)))
+    }
+    if (!steady.current) playLive(strikeKey(id, step, keyTick()), id)
+  }
+  const keyUp = (id: string) => {
+    if (!down0.current.delete(id)) return
+    if (!down0.current.size) return stopLive()
+    if (steady.current) return
+    letGo(id)
+    setLives((l) => l.map((n) => (n.held === id ? { ...n, held: null } : n)))
+  }
+  const hand = useRef<typeof hands>({ down: keyDown, up: keyUp, allUp: () => {}, turn: () => {} })
+  useEffect(() => {
+    hand.current = {
+      down: keyDown, up: keyUp,
+      allUp: () => { if (down0.current.size) { down0.current.clear(); stopLive() } },
+      turn: (by) => { if (!get().playing) setHome((Math.min(home, song.bars - 1) + by + song.bars) % song.bars) },
+    }
+  })
+  useEffect(() => {
+    Object.assign(hands, { down: (id: string, key: number) => hand.current.down(id, key), up: (id: string) => hand.current.up(id), allUp: () => hand.current.allUp(), turn: (by: 1 | -1) => hand.current.turn(by) })
+    const held = down0.current
+    return () => { held.clear(); endLive() }
+  }, [])
+  // keys held over a change of chord go along with it
+  useEffect(() => {
+    if (bar0 === null || steady.current) return
+    for (const [id, k] of down0.current) if (landing(k.row, bar0 * BAR) !== k.key) playLive(strikeKey(id, get().step, bar0 * BAR), id)
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only when another bar sounds
+  }, [bar0])
   useEffect(() => {
     const cancel = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || !gesture.current) return
@@ -494,6 +554,7 @@ export function PianoRoll() {
   }
 
   const part = s.loop && loop
+  const shownBar = bar0 ?? (s.tool === 'live' ? Math.min(home, song.bars - 1) : null), pressedKeys = new Set(lives.filter((n) => n.held).map((n) => n.key))
 
   // the bar numbers: drag across them for a new loop, drag either end to change it, click a bar to loop it. Dragging
   // the loop by its middle moves it, and a click on it takes it away. Nothing changes until the mouse moves or lets go.
@@ -558,7 +619,7 @@ export function PianoRoll() {
           <div className="sticky left-0 z-10 flex items-start bg-[#26333b] px-1.5 pt-2.5 text-[11px] text-muted-foreground" style={{ width: KEYS, height: LANE + RULER }}>{!small && 'Chords'}</div>
           <div style={{ width }}>
             <div className="relative" style={{ height: LANE }}>
-              {song.chords.map((c, i) => <ChordPicker key={i} bar={i} chord={c} left={x(i * BAR)} width={x(BAR)} sounding={bar0 === null ? null : bar0 === i} />)}
+              {song.chords.map((c, i) => <ChordPicker key={i} bar={i} chord={c} left={x(i * BAR)} width={x(BAR)} sounding={shownBar === null ? null : shownBar === i} />)}
             </div>
             <div {...ruler} className="relative cursor-pointer touch-none border-b border-[#0e1519] bg-[#1d282f]" style={{ height: RULER }} data-testid="ruler" title={part ? 'Drag the loop to move it, or its ends to change it. Click it to remove it (Esc)' : 'Drag to loop a stretch, or click a bar'}>
               {part && <div data-testid="stretch" className="absolute inset-y-0 rounded-sm border-x-6 border-foreground bg-foreground/20" style={{ left: x(part[0]), width: x(part[1] - part[0]) }}>
@@ -574,7 +635,10 @@ export function PianoRoll() {
         <div className="flex">
           <div className="sticky left-0 z-10 shrink-0" style={{ width: KEYS, height: HEIGHT }}>
             {Array.from({ length: TOP - LOW + 1 }, (_, i) => TOP - i).map((k) => (
-              <div key={k} onPointerDown={() => preview(k)} className={`flex items-center justify-end border-b border-[#9a9ea8]/40 pr-1.5 text-[11px] ${black(k) ? 'bg-[#141519] text-[#8b909c]' : 'bg-[#d9dce2] text-[#2a2c33]'} ${pc(k) === 0 ? 'font-bold' : ''}`} style={{ height: ROW, fontSize: Math.min(11, ROW - 2) }}>{(ROW >= 13 || pc(k) === 0) && keyLabel(k)}</div>
+              <div key={k} onPointerDown={() => preview(k)} className={`flex items-center justify-end border-b border-[#9a9ea8]/40 pr-1.5 text-[11px] ${pressedKeys.has(k) ? 'bg-[#ffb3b0] text-[#141519]' : black(k) ? 'bg-[#141519] text-[#8b909c]' : 'bg-[#d9dce2] text-[#2a2c33]'} ${pc(k) === 0 ? 'font-bold' : ''}`} style={{ height: ROW, fontSize: Math.min(11, ROW - 2) }}>
+                {s.tool === 'live' && !small && ROW >= 13 && LETTERS.has(k - s.keysFrom) && <span data-letter={k} className="mr-auto ml-1 font-bold opacity-60">{LETTERS.get(k - s.keysFrom)}</span>}
+                {(ROW >= 13 || pc(k) === 0) && keyLabel(k)}
+              </div>
             ))}
           </div>
           <div className="relative" style={{ width, height: HEIGHT }}>

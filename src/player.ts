@@ -71,7 +71,8 @@ export function preview(key: number, melody: Melody = get().melody) {
   out.connect(speakers!)
   playNote(c, get().sounds[melody], key, c.currentTime + 0.005, 0.4, out, loud(melody))
 }
-let held: GainNode | null = null
+/** The notes held by hand, by what holds them: the pointer, or a key. */
+const held = new Map<string, { out: GainNode; key: number }>()
 /** The bar being played live: the song stays in it. While the song is stopped, `under` is its chord, sounding on its own. */
 let liveBar: number | null = null, under: { bar: number; out: GainNode; end: number } | null = null
 function endUnder(fade: number) {
@@ -97,40 +98,40 @@ export function goLive(bar: number) {
   // the voicing it has in the song, held
   for (const h of chordHits(toBlocks(song.chords), { ...song, rhythm: 'held' })) if (Math.floor(h.start / BAR) === bar) playChordNote(h.key, chordSound, c.currentTime + 0.003, 30, to)
 }
-/** Ends the note played live: at once for the next one, gently when the finger lifts. */
+/** Ends all that is played live, gently. */
 export function endLive() {
   clearInterval(rhythm)
   liveBar = null
   // the chord waits a little, for the next note in the same bar
   if (under) under.end = window.setTimeout(() => endUnder(0.3), 900)
-  letGo(0.12)
+  for (const by of [...held.keys()]) letGo(by)
 }
-function letGo(fade: number) {
-  const out = held
-  held = null
+export function letGo(by: string, fade = 0.12) {
+  const out = held.get(by)?.out
+  held.delete(by)
   if (!out || !ac) return
   out.gain.setTargetAtTime(0, ac.currentTime, fade)
   setTimeout(() => out.disconnect(), fade * 8000)
 }
-/** A note played by hand in a bar, with the bar's chord: it sounds until the next one or `endLive`. */
-export function playLive(key: number, bar: number, wait = 0, long = 8) {
-  goLive(bar)
+/** A note played by hand, now or at a time on the sound's clock: it sounds until `by` plays another or lets go. */
+export function playLive(key: number, by = 'hand', at = 0, long = 8) {
   const { melody, sounds } = get(), c = context(), out = c.createGain()
-  letGo(0.02)
-  held = out
+  // two keys that land on one note strike it again, not twice as loud
+  for (const [who, n] of [...held]) if (who === by || n.key === key) letGo(who, 0.02)
+  held.set(by, { out, key })
   out.connect(speakers!)
-  playNote(c, sounds[melody], key, c.currentTime + 0.003 + wait, long, out, loud(melody))
+  playNote(c, sounds[melody], key, Math.max(c.currentTime, at) + 0.003, long, out, loud(melody))
 }
 let rhythm = 0
-const SOON = 0.025
+const SOON = 0.04
 /** Plays a rhythm by hand, in time with the song, or from the first note on if the song is stopped. `strike` is asked for
- *  each note just before it sounds, so it follows the hand. The first one comes at once. It goes on until `endLive`. */
-export function playRhythm(places: { start: number; len: number }[], total: number, strike: (len: number) => { key: number; bar: number }) {
+ *  each note just before it sounds (`wait` seconds), so it follows the hand. The first one comes at once. It goes on until `endLive`. */
+export function playRhythm(places: { start: number; len: number }[], total: number, strike: (len: number, wait: number) => number) {
   const c = context(), began = c.currentTime, perTick = () => 60 / get().bpm / PPQ
   // only the place in the bar counts, as the song may go from bar to bar meanwhile
   const place = () => (position() ?? (c.currentTime - began) / perTick()) % BAR
   let last = place(), now = last, done = now + PPQ / 4
-  const play = (len: number, wait: number) => { const { key, bar } = strike(len); playLive(key, bar, wait, len * perTick()) }
+  const play = (len: number, wait: number) => { const at = c.currentTime + wait; playLive(strike(len, wait), 'hand', at, len * perTick()) }
   clearInterval(rhythm)
   play((due(places, total, done, now + total + PPQ)[0]?.at ?? now + PPQ) - now, 0)
   rhythm = window.setInterval(() => {
@@ -207,9 +208,9 @@ function tick() {
     run.pos = next
   }
 }
-/** Where the sound is now, in ticks, or null when stopped. */
-export function position(): number | null {
+/** Where the sound is now, or a moment from now (up to a tenth of a second), in ticks; null when stopped. */
+export function position(soon = 0): number | null {
   if (!run || !ac) return null
-  const now = ac.currentTime, h = run.heard.findLast((x) => x[0] <= now)
+  const now = ac.currentTime + soon, h = run.heard.findLast((x) => x[0] <= now)
   return h ? h[1] + Math.min(SLICE, (now - h[0]) / h[2]) : null
 }

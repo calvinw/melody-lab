@@ -10,6 +10,7 @@ import { ChordsPanel } from './editor/ChordsPanel.tsx'
 import { PianoRoll } from './editor/PianoRoll.tsx'
 import { Pick } from './editor/Pick.tsx'
 import { SideHandle } from './editor/SideHandle.tsx'
+import { useMidi } from './editor/hands.ts'
 import { useKeys } from './editor/useKeys.ts'
 import { useSmall } from './editor/useMedia.ts'
 import { Phone } from './Phone.tsx'
@@ -38,7 +39,7 @@ const KEYS: [string, string][] = [
   ['Shift ↑ ↓', 'Next pitch up or down'], [`${cmd} ↑ ↓`, 'Up or down an octave'], [`${alt}↑ ↓`, 'Move the whole melody up or down: about one chord note, or a semitone with Snap to chords off'], [`${alt}Shift ↑ ↓`, 'Move the whole melody an octave'], ['Shift ← →', 'Move by one grid step'], ['Shift Q', 'Move note starts to the grid'],
   [`${cmd} wheel, or pinch`, 'Zoom in or out (PageUp, PageDown)'], [`${cmd} ${alt}wheel`, 'Taller or shorter rows'], ['Shift 1  2  4', 'Show one bar, four bars, or all of them'],
   ['Strip above the piano roll', 'Drag the box to scroll, its ends to zoom; double-click to show everything'],
-  ['L', 'Live tool: play by hand with the chord of the bar you are in; nothing is added'], ['Live with a paint rhythm', 'Hold, and it plays in that rhythm at the height of the mouse'],
+  ['L', 'Live tool: play by hand with the chord of the bar you are in; nothing is added'], ['Z to M, Q to I, in Live', 'Play the computer keys as a piano; ↑ ↓ change the octave, ← → the bar when stopped'], ['Esc', 'Leave Live'], ['Live with a paint rhythm', 'Hold the mouse or a key, and it plays in that rhythm'],
   ['S', 'Hide or show the sidebar'],
   ['Drag across the bar numbers', 'Loop that stretch; drag either end to change it'], ['Click a bar number', 'Loop that bar'], ['Drag the loop', 'Move it'], ['Click the loop, or Esc', 'Remove it, to loop the whole song again'],
   [`${cmd} Enter`, 'Loop around the selected notes'], ['Space', 'Play or stop'], [`${cmd}Z  ${cmd}Shift Z`, 'Undo, redo'], ['1  2', 'Draw in melody 1 or 2; selected notes move to it'], ['P  B  E  D', 'Draw, Paint, Select, Delete tools'],
@@ -54,6 +55,7 @@ const span = (s: State) => {
 
 export default function App() {
   useKeys()
+  useMidi()
   return useSmall() ? <Phone /> : <Desktop />
 }
 

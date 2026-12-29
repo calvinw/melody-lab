@@ -67,6 +67,9 @@ in the beat, stays there while the pointer is down, and carries on from there. W
 sounds by itself. The chord that sounds is framed in the chord row. On a phone it starts as soon as the finger lands.
 With Paint rhythm on Calm, Medium or Busy, holding the pointer down plays that rhythm by itself, in time with the song,
 at the height where the pointer is; each press makes a new rhythm.
+The computer's keys play too, laid out as in FL Studio (Z to M, and Q to I an octave higher; the letters show on the piano
+keys), and so does a MIDI keyboard once it is switched on in Settings. Keys play in the bar where the song is, and don't
+move it; while it is stopped, in the framed bar (left and right arrows change it). Several keys sound together.
 
 **Phones and small screens:** the piano roll fills the screen, with Play, the tools and melody 1 or 2 at the bottom, or all
 in one row sideways. Melody, Chords and Settings open in a sheet. One finger uses the tool, two fingers move the view and

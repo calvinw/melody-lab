@@ -3,11 +3,13 @@ import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import * as act from './editor/actions.ts'
 import { chordColor, NOTES, ROWS } from './editor/colors.ts'
+import { canMidi } from './editor/hands.ts'
 import { Knob } from './editor/Knob.tsx'
 import { Pick } from './editor/Pick.tsx'
 import { Toggle } from './editor/Toggle.tsx'
 import { useSmall } from './editor/useMedia.ts'
 import { INSTRUMENTS, PAD, type ChordSound, type Instrument } from './instruments.ts'
+import { wake } from './player.ts'
 import { explain } from './rules/explain.ts'
 import type { Rules } from './rules/rules.ts'
 import { PPQ } from './rules/theory.ts'
@@ -44,6 +46,7 @@ export function SettingsPanel() {
           <h2 className="font-semibold">Editing</h2>
           <Pick beside label="Grid" value={String(s.step)} onChange={(v) => set({ step: +v })} options={STEPS} />
           <Toggle label="Hear notes as you edit" note="Plays each note you draw or move." checked={s.hearEdits} onChange={(hearEdits) => set({ hearEdits })} />
+          <Toggle label="MIDI keyboard" note={canMidi ? 'Play along on a connected keyboard. Nothing is added.' : 'This browser has no MIDI. Chrome does.'} checked={canMidi && s.midiKeys} disabled={!canMidi} onChange={(midiKeys) => { wake(); set({ midiKeys }) }} />
           <Toggle label="Show chords as played" note="Brighter blocks on the notes you hear." checked={s.showPlayed} onChange={(showPlayed) => set({ showPlayed })} />
           <Toggle label="Show root notes" note="A lighter shade for each chord's root." checked={s.showRoots} onChange={(showRoots) => set({ showRoots })} />
           <hr />

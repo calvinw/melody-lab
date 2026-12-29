@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { toggle } from '../player.ts'
 import { get, holding, redo, set, undo } from '../store.ts'
 import * as act from './actions.ts'
+import { hands, PIANO } from './hands.ts'
 import { view } from './view.ts'
 
 export function useKeys() {
@@ -36,6 +37,16 @@ export function useKeys() {
         }
         return on[k] ? run(on[k]) : undefined
       }
+      if (get().tool === 'live') {
+        const above = PIANO.get(e.code)
+        if (above !== undefined) return run(() => { if (!e.repeat) hands.down(e.code, get().keysFrom + above) })
+        const octave = (by: number) => { hands.allUp(); set({ keysFrom: Math.max(36, Math.min(60, get().keysFrom + by)) }) }
+        const live: Record<string, () => void> = {
+          ArrowUp: () => octave(12), ArrowDown: () => octave(-12), ArrowLeft: () => hands.turn(-1), ArrowRight: () => hands.turn(1),
+          Escape: () => (get().loop ? act.clearLoop() : act.chooseTool('draw')),
+        }
+        if (live[k] && !(onSlider && k.startsWith('Arrow'))) return run(live[k])
+      }
       const on: Record<string, () => void> = {
         p: () => act.chooseTool('draw'), b: () => act.chooseTool('paint'), d: () => act.chooseTool('erase'), e: () => act.chooseTool('select'), l: () => act.chooseTool('live'),
         f: () => act.toggleFree(), 1: () => act.chooseMelody(1), 2: () => act.chooseMelody(2),
@@ -47,9 +58,15 @@ export function useKeys() {
       if (on[k]) run(() => on[k]())
     }
     // Space released on a focused button would press it too
-    const up = (e: KeyboardEvent) => { if (e.code === 'Space' && !(e.target as HTMLElement).closest('input, textarea, [role=dialog], [role=listbox]')) e.preventDefault() }
+    const up = (e: KeyboardEvent) => {
+      hands.up(e.code)
+      if (e.code === 'Space' && !(e.target as HTMLElement).closest('input, textarea, [role=dialog], [role=listbox]')) e.preventDefault()
+    }
+    // a key let go in another window would sound on
+    const away = () => hands.allUp()
+    window.addEventListener('blur', away)
     window.addEventListener('keydown', down, true)
     window.addEventListener('keyup', up, true)
-    return () => { window.removeEventListener('keydown', down, true); window.removeEventListener('keyup', up, true) }
+    return () => { window.removeEventListener('blur', away); window.removeEventListener('keydown', down, true); window.removeEventListener('keyup', up, true) }
   }, [])
 }
