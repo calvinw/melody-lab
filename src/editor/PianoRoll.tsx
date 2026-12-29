@@ -1,8 +1,9 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointer, type ReactNode } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointer, type ReactNode } from 'react'
 import { hear, position, preview } from '../player.ts'
+import { chordHits, type Hit } from '../rules/comping.ts'
 import { paintRhythm } from '../rules/generate.ts'
 import { applyRules } from '../rules/rules.ts'
-import { BAR, chordNotes, inChord, keyLabel, LOW, melodyOf, noteName, pc, PPQ, scaleOver, TOP, voicings, type Chord, type Mode, type Note, type Voicing } from '../rules/theory.ts'
+import { BAR, chordNotes, inChord, keyLabel, LOW, melodyOf, noteName, pc, PPQ, scaleOver, TOP, toBlocks, type Chord, type Mode, type Note } from '../rules/theory.ts'
 import { endOf, get, hold, holding, live, loopOf, placed, release, ruleSong, set, useStore, workAt, type State } from '../store.ts'
 import { chordColor, LINES, NOTES, ROWS } from './colors.ts'
 import { ChordPicker } from './ChordPicker.tsx'
@@ -22,17 +23,17 @@ const stacked = (s: State = get()) => [...placed(s)].sort((a, b) => +(melodyOf(a
 const mine = () => (get().melody === 1 ? {} : { melody: get().melody })
 
 /** Each bar's rows: the bar's own color for its chord (lighter for the root, if that is switched on), dark gray for the rest of the key, black outside it. */
-const Grid = memo(function Grid({ width, end, step, chords, tonic, mode, lit, roots, played, voicing }: { width: number; end: number; step: number; chords: (Chord | null)[]; tonic: number; mode: Mode; lit: boolean; roots: boolean; played: boolean; voicing?: Voicing }) {
+const Grid = memo(function Grid({ width, end, step, chords, tonic, mode, lit, roots, hits }: { width: number; end: number; step: number; chords: (Chord | null)[]; tonic: number; mode: Mode; lit: boolean; roots: boolean; hits: Hit[] }) {
   const x = (t: number) => (t / end) * width
-  const rows = [], blocks: ReactNode[] = [], lines = [], names: ReactNode[] = [], scales = chords.map((c) => scaleOver(tonic, mode, c)), sounding = voicings(chords, voicing)
+  const rows = [], blocks: ReactNode[] = [], lines = [], names: ReactNode[] = [], scales = chords.map((c) => scaleOver(tonic, mode, c))
   for (let k = TOP; k >= LOW; k--) {
     chords.forEach((c, i) => {
       const tone = lit && c && inChord(c, k)
-      const sounds = played && sounding[i].includes(k)
+      const struck = hits.filter((h) => h.key === k && Math.floor(h.start / BAR) === i), named = (i + 0.5) * BAR - PPQ / 4
       const fill = tone ? chordColor(i)[roots && pc(k) === c.root ? 'root' : 'chord'] : scales[i].includes(pc(k)) ? ROWS.key : ROWS.outside
       // just left of the middle, between two grid lines, so a note starting on beat 3 doesn't cut the letter in half
-      if (tone || sounds) names.push(<text key={`${k}-${i}`} data-name={`${k}-${i}`} x={x((i + 0.5) * BAR - PPQ / 4)} y={yOf(k) + 13.5} textAnchor="middle" fontSize={13} fontWeight={600} fill="#fff" fillOpacity={0.25} stroke={sounds ? chordColor(i).played : fill} strokeWidth={5} paintOrder="stroke" pointerEvents="none">{noteName(k)}</text>)
-      if (sounds) blocks.push(<rect key={`p${k}-${i}`} data-played={`${k}-${i}`} x={x(i * BAR) + 1.5} y={yOf(k) + 1} width={x(BAR) - 3} height={ROW - 2} rx={3} fill={chordColor(i).played} />)
+      if (tone || struck.length) names.push(<text key={`${k}-${i}`} data-name={`${k}-${i}`} x={x(named)} y={yOf(k) + 13.5} textAnchor="middle" fontSize={13} fontWeight={600} fill="#fff" fillOpacity={0.25} stroke={struck.some((h) => h.start < named && h.start + h.len > named) ? chordColor(i).played : fill} strokeWidth={5} paintOrder="stroke" pointerEvents="none">{noteName(k)}</text>)
+      for (const h of struck) blocks.push(<rect key={`p${k}-${h.start}`} data-played={`${k}-${i}`} x={x(h.start) + 1.5} y={yOf(k) + 1} width={x(h.len) - 3} height={ROW - 2} rx={3} fill={chordColor(i).played} />)
       rows.push(<rect key={`${k}-${i}`} data-row={`${k}-${i}`} x={x(i * BAR)} y={yOf(k)} width={x(BAR)} height={ROW} fill={fill} />)
     })
     rows.push(<line key={`l${k}`} x1={0} x2={width} y1={yOf(k) + ROW} y2={yOf(k) + ROW} stroke={pc(k) === 0 ? LINES.octave : LINES.row} strokeWidth={1} />)
@@ -59,6 +60,8 @@ export function PianoRoll() {
   const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
   const pressed = useRef<(number | null)[]>([]) // the notes under the last two presses, for the double click
   const { song } = s, end = endOf(song), notes = stacked(s), loop = loopOf(s)
+  const { chords, voicing, rhythm, bass } = song
+  const hits = useMemo(() => (s.showPlayed ? chordHits(toBlocks(chords), { voicing, rhythm, bass }) : []), [s.showPlayed, chords, voicing, rhythm, bass])
   // wide enough for the names of a chord's notes beside it
   const narrowest = song.chords.some((c) => c && chordNotes(c).length > 3) ? 172 : 130
   const width = Math.max(song.bars * narrowest, room - KEYS)
@@ -70,7 +73,7 @@ export function PianoRoll() {
     watch.observe(el)
     // open on the melody, and on the chords as played under it when there is room for both
     const st = get(), view = el.clientHeight - LANE - RULER, keys = placed().map((n) => n.key)
-    const both = [...keys, ...(st.showPlayed ? voicings(st.song.chords, st.song.voicing).flat() : [])]
+    const both = [...keys, ...(st.showPlayed ? chordHits(toBlocks(st.song.chords), st.song).map((h) => h.key) : [])]
     const tall = (k: number[]) => (Math.max(...k) - Math.min(...k) + 1) * ROW
     const seen = both.length && tall(both) <= view ? both : keys.length ? keys : [69]
     el.scrollTop = (yOf(Math.max(...seen)) + yOf(Math.min(...seen)) + ROW - view) / 2
@@ -369,7 +372,7 @@ export function PianoRoll() {
           <div className="relative" style={{ width, height: HEIGHT }}>
             <svg ref={grid} width={width} height={HEIGHT} className="block touch-none" role="img" aria-label={`Piano roll with ${notes.length} notes`} data-testid="grid"
               onPointerDown={down} onPointerMove={drag} onPointerUp={up} onPointerCancel={up} onDoubleClick={twice} onContextMenu={(e) => e.preventDefault()}>
-              <Grid width={width} end={end} step={s.step} chords={song.chords} tonic={song.tonic} mode={song.mode} lit={s.rules.snap} roots={s.showRoots} played={s.showPlayed} voicing={song.voicing} />
+              <Grid width={width} end={end} step={s.step} chords={song.chords} tonic={song.tonic} mode={song.mode} lit={s.rules.snap} roots={s.showRoots} hits={hits} />
               {part && <><rect x={0} y={0} width={x(part[0])} height={HEIGHT} fill="#000" fillOpacity={0.35} /><rect x={x(part[1])} y={0} width={width - x(part[1])} height={HEIGHT} fill="#000" fillOpacity={0.35} /></>}
               {s.ghosts.length > 0 && (
                 // a new key for each move starts the fade again

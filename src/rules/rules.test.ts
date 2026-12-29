@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import cases from './cases.json'
+import { chordHits, type ChordRhythm } from './comping.ts'
 import { paintRhythm, randomMelody, type Feel } from './generate.ts'
 import { applyRules, DEFAULT_RULES } from './rules.ts'
 import { BAR, buildChords, inChord, chordAt, NAMES, pc, PPQ, PROGRESSIONS, scaleOver, seventh, toBlocks, triad, voicings, type Chord, type ChordType, type Mode } from './theory.ts'
@@ -106,4 +107,23 @@ it('stacks a second line of the same melody on the same chord note', () => {
   const keys = (...notes: ReturnType<typeof note>[]) => applyRules(notes, song, DEFAULT_RULES).sort((a, b) => a.id - b.id).map((n) => n.key)
   expect(keys(note(0), note(1, { line: 1 }), note(2, { line: 2 }))).toEqual([60, 60, 60])
   expect(keys(note(0), note(1, { line: 1, melody: 2 }))).toEqual([60, 64])
+})
+
+it('plays the chords in each rhythm, inside the bar and without one key twice at once', () => {
+  const blocks = toBlocks(['Am', 'F', null, 'G7'].map((c) => (c ? parse(c) : null)))
+  const at = (rhythm: ChordRhythm, bass = false) => chordHits(blocks, { rhythm, bass }).filter((h) => h.start < BAR).map((h) => `${h.start / PPQ}:${h.key}`).join(' ')
+  expect(at('held', true)).toBe('0:45 0:57 0:60 0:64')
+  expect(at('syncopated')).toBe('0:57 0:60 0:64 1.5:57 1.5:60 1.5:64 3:57 3:60 3:64')
+  expect(at('up')).toBe('0:57 0.5:60 1:64 1.5:69 2:57 2.5:60 3:64 3.5:69')
+  expect(at('updown')).toBe('0:57 0.5:60 1:64 1.5:69 2:64 2.5:60 3:57 3.5:60')
+  for (const rhythm of ['held', 'pulse', 'offbeat', 'syncopated', 'up', 'updown'] as ChordRhythm[])
+    for (const voicing of ['root', 'first', 'second', 'smooth'] as const) {
+      const hits = chordHits(blocks, { rhythm, voicing, bass: true })
+      expect(hits.some((h) => Math.floor(h.start / BAR) === 2)).toBe(false)
+      for (const h of hits) {
+        expect(Math.floor((h.start + h.len - 1) / BAR)).toBe(Math.floor(h.start / BAR))
+        expect(inChord(chordAt(blocks, h.start)!, h.key)).toBe(true)
+        expect(hits.filter((o) => o.key === h.key && o.start < h.start + h.len && o.start + o.len > h.start)).toHaveLength(1)
+      }
+    }
 })

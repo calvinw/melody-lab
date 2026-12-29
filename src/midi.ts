@@ -1,5 +1,6 @@
 // A standard MIDI file: tempo, each melody and the chords on their own tracks.
-import { melodyOf, PPQ, voicings, type ChordBlock, type Melody, type Note, type Voicing } from './rules/theory.ts'
+import { chordHits, type ChordStyle } from './rules/comping.ts'
+import { melodyOf, PPQ, type ChordBlock, type Melody, type Note } from './rules/theory.ts'
 
 const text = (s: string) => [...new TextEncoder().encode(s)]
 const u32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]
@@ -20,11 +21,10 @@ function track(name: string, notes: { start: number; len: number; key: number }[
   }
   return chunk([...d, ...vlq(Math.max(0, end - at)), 255, 47, 0])
 }
-export function midiFile(notes: Note[], blocks: ChordBlock[], bpm: number, end: number, programs?: Record<Melody | 'chords', number>, voicing?: Voicing): Uint8Array<ArrayBuffer> {
+export function midiFile(notes: Note[], blocks: ChordBlock[], bpm: number, end: number, programs?: Record<Melody | 'chords', number>, style?: ChordStyle): Uint8Array<ArrayBuffer> {
   const us = Math.round(6e7 / bpm)
   const head = [0, 255, 81, 3, (us >> 16) & 255, (us >> 8) & 255, us & 255, 0, 255, 88, 4, 4, 2, 24, 8, ...vlq(end), 255, 47, 0]
-  const keys = voicings(blocks.map((b) => b.chord), voicing)
-  const pads = blocks.flatMap((b, i) => keys[i].map((key) => ({ start: b.start, len: b.len, key })))
+  const pads = chordHits(blocks, style)
   const one = notes.filter((n) => melodyOf(n) === 1), two = notes.filter((n) => melodyOf(n) === 2)
   const tracks = [
     track(two.length ? 'Melody 1' : 'Melody', one, 0, 100, end, programs?.[1]),

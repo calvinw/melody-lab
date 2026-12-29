@@ -1,6 +1,7 @@
 // Plays the melody and chords with Web Audio. It reads the song a moment ahead of the sound, so edits are heard at once.
 import { limiter, playNote, type ChordSound } from './instruments.ts'
-import { BAR, melodyOf, PPQ, voicings, type Melody } from './rules/theory.ts'
+import { chordHits } from './rules/comping.ts'
+import { BAR, melodyOf, PPQ, toBlocks, type Melody } from './rules/theory.ts'
 import { endOf, get, loopOf, placed, set, type Track } from './store.ts'
 
 const SLICE = PPQ / 8, AHEAD = 0.12, CHORD_LEVEL = 0.27, CHORD_BOOST = 2.4, PAD_TONE = 1600
@@ -33,11 +34,9 @@ function padNote(key: number, at: number, long: number, to: AudioNode) {
   osc.start(at)
   osc.stop(stop + 0.02)
 }
-function playChord(keys: number[], sound: ChordSound, at: number, long: number, to: AudioNode) {
-  for (const key of keys) {
-    if (sound === 'pad') padNote(key, at, long, to)
-    else playNote(ac!, sound, key, at, long, to, CHORD_LEVEL)
-  }
+function playChordNote(key: number, sound: ChordSound, at: number, long: number, to: AudioNode) {
+  if (sound === 'pad') padNote(key, at, long, to)
+  else playNote(ac!, sound, key, at, long, to, CHORD_LEVEL)
 }
 /** What takes the pad's edge off. */
 function softener(c: AudioContext, to: AudioNode) {
@@ -49,12 +48,13 @@ function softener(c: AudioContext, to: AudioNode) {
 }
 /** A chord for a moment, to hear its sound while the song is stopped. */
 export function previewChord() {
-  const { song, chordSound } = get(), keys = voicings(song.chords, song.voicing).find((k) => k.length)
-  if (run || !keys) return
+  const { song, chordSound } = get(), first = toBlocks(song.chords).slice(0, 1)
+  if (run || !first.length) return
   const c = context(), out = c.createGain()
   out.gain.value = loud('chords')
   out.connect(speakers!)
-  playChord(keys, chordSound, c.currentTime + 0.005, 0.9, chordSound === 'pad' ? softener(c, out) : out)
+  const to = chordSound === 'pad' ? softener(c, out) : out
+  for (const h of chordHits(first, { ...song, rhythm: 'held' })) playChordNote(h.key, chordSound, c.currentTime + 0.005, 0.9, to)
 }
 let last: GainNode | null = null
 /** One short note, over the song if it is playing. It cuts off the one before, so a quick drag doesn't pile up. */
@@ -93,7 +93,7 @@ export function toggle() {
 }
 function tick() {
   if (!run || !ac) return
-  const s = get(), chords = voicings(s.song.chords, s.song.voicing), notes = placed(s).filter((n) => s.on[melodyOf(n)]), perTick = 60 / s.bpm / PPQ
+  const s = get(), hits = s.on.chords ? chordHits(toBlocks(s.song.chords), s.song) : [], notes = placed(s).filter((n) => s.on[melodyOf(n)]), perTick = 60 / s.bpm / PPQ
   for (const t of TRACKS) run.tracks[t].gain.setTargetAtTime(loud(t), ac.currentTime, 0.015)
   while (!run.end && run.time < ac.currentTime + AHEAD) {
     const loop = loopOf(s), last = loop ? loop[1] : endOf(s.song)
@@ -107,8 +107,8 @@ function tick() {
       run.end = run.time
       break
     }
-    const next = Math.min(run.pos + SLICE, last), keys = (s.on.chords && chords[Math.floor(run.pos / BAR)]) || []
-    const name = keys.length ? `${keys.join()} ${s.chordSound}` : ''
+    const next = Math.min(run.pos + SLICE, last), bar = Math.floor(run.pos / BAR), mine = hits.filter((h) => Math.floor(h.start / BAR) === bar)
+    const name = mine.length ? `${mine.map((h) => `${h.start}:${h.key}`).join()} ${s.chordSound}` : ''
     if (fresh || name !== run.chord) {
       if (run.voice) {
         run.voice.gain.setValueAtTime(1, run.time)
@@ -117,9 +117,11 @@ function tick() {
       run.voice = ac.createGain()
       run.voice.connect(s.chordSound === 'pad' ? run.pad : run.tracks.chords)
       run.chord = name
-      const until = Math.min((Math.floor(run.pos / BAR) + 1) * BAR, last)
-      if (keys.length) playChord(keys, s.chordSound, run.time, (until - run.pos) * perTick, run.voice)
+      // starting inside a note, or a change in the middle of one: play the rest of it
+      for (const h of mine) if (h.start < run.pos && h.start + h.len > run.pos) playChordNote(h.key, s.chordSound, run.time, (Math.min(h.start + h.len, last) - run.pos) * perTick, run.voice)
     }
+    for (const h of mine)
+      if (h.start >= run.pos && h.start < next) playChordNote(h.key, s.chordSound, run.time + (h.start - run.pos) * perTick, Math.min(h.len, last - h.start) * perTick, run.voice!)
     for (const n of notes)
       if (n.start >= run.pos && n.start < next)
         playNote(ac, s.sounds[melodyOf(n)], n.key, run.time + (n.start - run.pos) * perTick, Math.min(n.len, last - n.start) * perTick, run.tracks[melodyOf(n)])

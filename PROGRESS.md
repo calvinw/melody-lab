@@ -14,7 +14,8 @@ and separate from this project.
 progression have their own tab in the sidebar, which shows the real chord names. Tempo, MIDI
 export.
 
-**Chord style,** on the same tab: Sevenths adds the key's 7th to each chord (notes snap to it too). Inversion plays the
+**Chord style,** on the same tab: Rhythm holds the chords or plays them as a pulse, offbeat stabs, syncopated hits, or an
+arpeggio going up, or up and down. Bass note adds the root low down, held for the bar. Sevenths adds the key's 7th to each chord (notes snap to it too). Inversion plays the
 chords from the root, the 3rd or the 5th, or Smooth, where each stays as close as it can to the one before. It changes the
 sound, the bright blocks and the MIDI file, not where notes snap.
 

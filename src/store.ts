@@ -1,11 +1,12 @@
 // The app's state. `song` and the snap switch can be undone; everything else is a setting. Both are kept in this browser.
 import { useSyncExternalStore } from 'react'
 import { applyRules, DEFAULT_RULES, type Placed, type Rules, type Song } from './rules/rules.ts'
+import type { ChordStyle } from './rules/comping.ts'
 import type { ChordSound, Instrument } from './instruments.ts'
 import type { Feel } from './rules/generate.ts'
-import { BAR, buildChords, PPQ, PROGRESSIONS, toBlocks, type Chord, type Melody, type Mode, type Note, type Voicing } from './rules/theory.ts'
+import { BAR, buildChords, PPQ, PROGRESSIONS, toBlocks, type Chord, type Melody, type Mode, type Note } from './rules/theory.ts'
 
-export interface SongState { tonic: number; mode: Mode; progression: string; bars: 4 | 8; chords: (Chord | null)[]; notes: Note[]; sevenths?: boolean; voicing?: Voicing }
+export interface SongState extends ChordStyle { tonic: number; mode: Mode; progression: string; bars: 4 | 8; chords: (Chord | null)[]; notes: Note[]; sevenths?: boolean }
 export type Tool = 'draw' | 'paint' | 'erase' | 'select'
 export type Tab = 'settings' | 'chords'
 export type Track = Melody | 'chords'

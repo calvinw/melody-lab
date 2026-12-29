@@ -3,8 +3,9 @@ import { hear, stop, preview, previewChord } from '../player.ts'
 import { chordProgram, INSTRUMENTS, type ChordSound, type Instrument } from '../instruments.ts'
 import { midiFile } from '../midi.ts'
 import type { Placed } from '../rules/rules.ts'
+import type { ChordStyle } from '../rules/comping.ts'
 import { randomMelody } from '../rules/generate.ts'
-import { BAR, buildChords, LOW, melodyOf, NAMES, PROGRESSIONS, seventh, TOP, triad, type Chord, type Melody, type Mode, type Progression, type Voicing } from '../rules/theory.ts'
+import { BAR, buildChords, LOW, melodyOf, NAMES, PROGRESSIONS, seventh, TOP, triad, type Chord, type Melody, type Mode, type Progression } from '../rules/theory.ts'
 import { edit, endOf, get, holding, inside, loopOf, placed, ruleSong, set, workAt, type SongState, type Track } from '../store.ts'
 import { around, copy, mark, setFree, settle, move, nextId, nudgePitch, paste, quantize, repeatAt, translate, type Clip } from './ops.ts'
 
@@ -183,7 +184,7 @@ export function setSevenths(sevenths: boolean) {
   const { song } = get(), p = PROGRESSIONS[song.mode].find((x) => x.id === song.progression)
   edit({ sevenths, chords: p ? chordsFor(p, { ...song, sevenths }) : song.chords.map((c) => c && (sevenths ? seventh(c, song.tonic, song.mode) : triad(c))) })
 }
-export const setVoicing = (voicing: Voicing) => edit({ voicing })
+export const setStyle = (style: ChordStyle) => edit(style)
 export function setBars(bars: 4 | 8) {
   const { song } = get()
   if (bars === song.bars) return
@@ -201,7 +202,7 @@ export function setChord(bar: number, chord: Chord | null) {
 export function download() {
   const s = get(), notes = placed(s)
   if (!notes.length) return say('Draw a melody first.')
-  const url = URL.createObjectURL(new Blob([midiFile(notes, ruleSong(s.song).blocks, s.bpm, endOf(s.song), { 1: INSTRUMENTS[s.sounds[1]].program, 2: INSTRUMENTS[s.sounds[2]].program, chords: chordProgram(s.chordSound) }, s.song.voicing)], { type: 'audio/midi' }))
+  const url = URL.createObjectURL(new Blob([midiFile(notes, ruleSong(s.song).blocks, s.bpm, endOf(s.song), { 1: INSTRUMENTS[s.sounds[1]].program, 2: INSTRUMENTS[s.sounds[2]].program, chords: chordProgram(s.chordSound) }, s.song)], { type: 'audio/midi' }))
   const a = document.createElement('a')
   a.href = url
   a.download = `melody ${NAMES[s.song.tonic].replace('♯', ' sharp')} ${s.song.mode}.mid`
