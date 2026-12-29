@@ -1,5 +1,5 @@
 import { type CSSProperties, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, Brush, ChevronsDown, ChevronsUp, Download, Eraser, Keyboard, PanelRightClose, PanelRightOpen, Pencil, Play, Redo2, Shuffle, Square, SquareDashedMousePointer, Trash2, Undo2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Brush, ChevronsDown, ChevronsUp, Download, Eraser, Keyboard, PanelRightClose, PanelRightOpen, Pencil, Piano, Play, Redo2, Shuffle, Square, SquareDashedMousePointer, Trash2, Undo2 } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -23,7 +23,7 @@ const cmd = /Mac|iP(hone|ad)/.test(navigator.userAgent) ? '⌘' : 'Ctrl+'
 const alt = cmd === '⌘' ? '⌥' : 'Alt '
 const TOOLS: [Tool, string, string, ReactNode][] = [
   ['draw', 'Draw', 'P', <Pencil key="i" />], ['paint', 'Paint', 'B', <Brush key="i" />],
-  ['select', 'Select', 'E', <SquareDashedMousePointer key="i" />], ['erase', 'Delete', 'D', <Eraser key="i" />],
+  ['select', 'Select', 'E', <SquareDashedMousePointer key="i" />], ['erase', 'Delete', 'D', <Eraser key="i" />], ['live', 'Live', 'L', <Piano key="i" />],
 ]
 const MOVES: [1 | -1, boolean, string, string, ReactNode][] = [
   [-1, true, 'Down an octave', `${alt}Shift ↓`, <ChevronsDown key="i" />], [-1, false, 'Down a step', `${alt}↓`, <ArrowDown key="i" />],
@@ -38,6 +38,7 @@ const KEYS: [string, string][] = [
   ['Shift ↑ ↓', 'Next pitch up or down'], [`${cmd} ↑ ↓`, 'Up or down an octave'], [`${alt}↑ ↓`, 'Move the whole melody up or down: about one chord note, or a semitone with Snap to chords off'], [`${alt}Shift ↑ ↓`, 'Move the whole melody an octave'], ['Shift ← →', 'Move by one grid step'], ['Shift Q', 'Move note starts to the grid'],
   [`${cmd} wheel, or pinch`, 'Zoom in or out (PageUp, PageDown)'], [`${cmd} ${alt}wheel`, 'Taller or shorter rows'], ['Shift 1  2  4', 'Show one bar, four bars, or all of them'],
   ['Strip above the piano roll', 'Drag the box to scroll, its ends to zoom; double-click to show everything'],
+  ['L', 'Live tool: play by hand over the song; the notes fade and nothing is added'],
   ['S', 'Hide or show the sidebar'],
   ['Drag across the bar numbers', 'Loop that stretch; drag either end to change it'], ['Click a bar number', 'Loop that bar'], ['Drag the loop', 'Move it'], ['Click the loop, or Esc', 'Remove it, to loop the whole song again'],
   [`${cmd} Enter`, 'Loop around the selected notes'], ['Space', 'Play or stop'], [`${cmd}Z  ${cmd}Shift Z`, 'Undo, redo'], ['1  2', 'Draw in melody 1 or 2; selected notes move to it'], ['P  B  E  D', 'Draw, Paint, Select, Delete tools'],
@@ -83,7 +84,7 @@ function Desktop() {
 
       <div className="flex flex-wrap items-end gap-x-3 gap-y-2" role="toolbar" aria-label="Editor">
         <Button className="w-24" onClick={toggle}>{s.playing ? <><Square />Stop</> : <><Play />Play</>}</Button>
-        <ToggleGroup type="single" variant="outline" spacing={0} value={s.tool} onValueChange={(v) => v && set({ tool: v as Tool })} aria-label="Tool">
+        <ToggleGroup type="single" variant="outline" spacing={0} value={s.tool} onValueChange={(v) => v && act.chooseTool(v as Tool)} aria-label="Tool">
           {TOOLS.map(([t, name, key, icon]) => <ToggleGroupItem key={t} value={t} title={`${name} (${key})`} className="gap-1.5 data-[state=on]:bg-foreground data-[state=on]:text-background">{icon}{name}</ToggleGroupItem>)}
         </ToggleGroup>
         <Pick label="Paint rhythm" className="w-32" value={s.paint} onChange={(v) => set({ paint: v as State['paint'], tool: 'paint' })} options={[['last', 'Last length'], ['calm', 'Calm'], ['medium', 'Medium'], ['busy', 'Busy']]} />
@@ -101,7 +102,7 @@ function Desktop() {
         </div>
         <Pick label="Random feel" className="w-26" value={s.feel} onChange={(v) => set({ feel: v as Feel })} options={[['calm', 'Calm'], ['medium', 'Medium'], ['busy', 'Busy']]} />
         {/* the bars are not on the button: a longer name could wrap the toolbar and make the piano roll jump */}
-        <Button variant="secondary" onClick={act.randomise} aria-label={random} title={random}><Shuffle />Random melody {s.melody}</Button>
+        <Button variant="secondary" onClick={act.randomise} aria-label={random} title={random}><Shuffle />Random</Button>
         <div className="flex gap-2">
           <Button variant="secondary" size="icon" aria-label="Undo" title={`Undo (${cmd}Z)`} disabled={!canUndo()} onClick={undo}><Undo2 /></Button>
           <Button variant="secondary" size="icon" aria-label="Redo" title={`Redo (${cmd}Shift Z)`} disabled={!canRedo()} onClick={redo}><Redo2 /></Button>

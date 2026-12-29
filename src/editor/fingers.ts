@@ -8,6 +8,8 @@ export interface Does {
   press(at: Spot): void
   move(at: Spot): void
   lift(at: Spot): void
+  /** True when a stroke starts as soon as a finger lands, without waiting to see what it means. */
+  atOnce(): boolean
   /** Forget the stroke that `press` began. */
   undo(): void
   /** True when the long press did something; otherwise the finger goes on as a stroke. */
@@ -37,6 +39,7 @@ export class Fingers {
     if (this.state === 'idle') {
       this.state = 'held'
       this.first = { id, at, time, began: 0 }
+      if (this.does.atOnce()) this.stroke(time)
     } else if (this.down.size === 2 && (this.state === 'held' || (this.state === 'stroke' && time - this.first.began < LATE))) {
       if (this.state === 'stroke') this.does.undo()
       this.state = 'two'

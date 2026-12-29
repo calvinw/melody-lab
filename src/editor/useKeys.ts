@@ -37,7 +37,7 @@ export function useKeys() {
         return on[k] ? run(on[k]) : undefined
       }
       const on: Record<string, () => void> = {
-        p: () => set({ tool: 'draw' }), b: () => set({ tool: 'paint' }), d: () => set({ tool: 'erase' }), e: () => set({ tool: 'select' }),
+        p: () => act.chooseTool('draw'), b: () => act.chooseTool('paint'), d: () => act.chooseTool('erase'), e: () => act.chooseTool('select'), l: () => act.chooseTool('live'),
         f: () => act.toggleFree(), 1: () => act.chooseMelody(1), 2: () => act.chooseMelody(2),
         s: () => set({ sideHidden: !get().sideHidden }),
         Escape: act.clearLoop,

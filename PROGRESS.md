@@ -60,6 +60,12 @@ lighter if Show root notes is on. The rest of the key is dark gray, and anything
 **Random melody:** random notes of the key, in calm, medium or busy rhythms. It does not aim for the chords, so the snap
 has something to do.
 
+**Playing live:** with the Live tool (L), pressing or dragging anywhere on the piano roll plays notes over the song, in the
+current melody's sound, and adds nothing. A note sounds until the next box or until it is let go, then its block fades. With
+Snap on it lands on the chord that sounds now, wherever the pointer is, and every bar's rows light up for that chord. Its name is
+framed in the chord row, as whenever the song plays. When
+the song is stopped, it is the chord of the bar under the pointer. On a phone it starts as soon as the finger lands.
+
 **Phones and small screens:** the piano roll fills the screen, with Play, the tools and melody 1 or 2 at the bottom, or all
 in one row sideways. Melody, Chords and Settings open in a sheet. One finger uses the tool, two fingers move the view and
 pinch it. Holding a note, or tapping it with Select, selects it and shows Copy, Paste, Repeat, Free, Delete and Done. The

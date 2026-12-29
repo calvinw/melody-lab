@@ -70,6 +70,23 @@ export function preview(key: number, melody: Melody = get().melody) {
   out.connect(speakers!)
   playNote(c, get().sounds[melody], key, c.currentTime + 0.005, 0.4, out, loud(melody))
 }
+let held: GainNode | null = null
+/** Ends the note played live: at once for the next one, gently when the finger lifts. */
+export function endLive(fade = 0.12) {
+  const out = held
+  held = null
+  if (!out || !ac) return
+  out.gain.setTargetAtTime(0, ac.currentTime, fade)
+  setTimeout(() => out.disconnect(), fade * 8000)
+}
+/** A note played by hand, over the song if it is playing: it sounds until the next one or `endLive`. */
+export function playLive(key: number) {
+  const { melody, sounds } = get(), c = context(), out = c.createGain()
+  endLive(0.02)
+  held = out
+  out.connect(speakers!)
+  playNote(c, sounds[melody], key, c.currentTime + 0.003, 8, out, loud(melody))
+}
 /** The same for a note being drawn or moved, unless that is switched off. */
 export function hear(key: number, melody?: Melody) {
   if (get().hearEdits) preview(key, melody)

@@ -1,12 +1,12 @@
 // Everything a key or a button can do.
-import { hear, stop, preview, previewChord } from '../player.ts'
+import { hear, stop, preview, previewChord, wake } from '../player.ts'
 import { chordProgram, INSTRUMENTS, type ChordSound, type Instrument } from '../instruments.ts'
 import { midiFile } from '../midi.ts'
 import type { Placed } from '../rules/rules.ts'
 import type { ChordStyle } from '../rules/comping.ts'
 import { randomMelody } from '../rules/generate.ts'
 import { BAR, buildChords, LOW, melodyOf, NAMES, PROGRESSIONS, seventh, TOP, triad, type Chord, type Melody, type Mode, type Progression } from '../rules/theory.ts'
-import { edit, endOf, get, holding, inside, loopOf, placed, ruleSong, set, type SongState, type Track } from '../store.ts'
+import { edit, endOf, get, holding, inside, loopOf, placed, ruleSong, set, type SongState, type Tool, type Track } from '../store.ts'
 import { around, copy, mark, setFree, settle, move, nextId, nudgePitch, paste, quantize, repeatAt, translate, type Clip } from './ops.ts'
 
 let clipboard: Clip = []
@@ -141,6 +141,11 @@ export function quantizeStarts() {
 export function loopSelection() {
   const clip = copy(placed(), get().selected)
   if (clip.length) set({ loop: around(clip) })
+}
+export function chooseTool(tool: Tool) {
+  // the tap that picks Live is also what lets a phone make sound
+  if (tool === 'live') wake()
+  set({ tool, message: tool === 'live' ? 'Play along: nothing you play here is added to the melody.' : '' })
 }
 export const clearLoop = () => { if (get().loop) set({ loop: null, message: '' }) }
 /** The bars a random melody would fill: the ones being looped, or all of them. */

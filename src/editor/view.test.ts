@@ -29,10 +29,10 @@ it('turns the page for the playhead, and back when the loop does', () => {
   expect(follow(600, 400, 0, 1000)).toBe(0)
 })
 
-const log = (note = false) => {
+const log = (note = false, atOnce = false) => {
   const said: string[] = [], at = (p: Spot) => `${p.x},${p.y}`
   const f = new Fingers({
-    press: (p) => said.push(`press ${at(p)}`), move: (p) => said.push(`move ${at(p)}`), lift: (p) => said.push(`lift ${at(p)}`), undo: () => said.push('undo'),
+    press: (p) => said.push(`press ${at(p)}`), move: (p) => said.push(`move ${at(p)}`), lift: (p) => said.push(`lift ${at(p)}`), undo: () => said.push('undo'), atOnce: () => atOnce,
     hold: (p) => { said.push(`hold ${at(p)}`); return note }, view: (a, b, by, axis) => said.push(`view ${at(a)}>${at(b)} ${by.toFixed(2)} ${axis}`),
   })
   return { f, said }
@@ -51,6 +51,16 @@ it('reads one finger as a tap, a stroke or a long press', () => {
   ;({ f, said } = log(false))
   f.start(1, p(5, 5), 0); f.tick(HOLD); f.end(1, p(5, 5))
   expect(said).toEqual(['hold 5,5', 'press 5,5', 'lift 5,5'])
+})
+it('starts at once when asked to, and still gives way to a second finger', () => {
+  let { f, said } = log(false, true)
+  f.start(1, p(5, 5), 0)
+  expect(said).toEqual(['press 5,5'])
+  f.move(1, p(6, 5), 9); f.end(1, p(6, 5))
+  expect(said).toEqual(['press 5,5', 'move 6,5', 'lift 6,5'])
+  ;({ f, said } = log(false, true))
+  f.start(1, p(0, 0), 0); f.start(2, p(100, 0), 60)
+  expect(said).toEqual(['press 0,0', 'undo'])
 })
 it('reads two fingers as moving and pinching, and takes back a stroke just begun', () => {
   let { f, said } = log()

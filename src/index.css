@@ -134,6 +134,8 @@
 
 /* Where moved notes were: seen for a moment, then gone. */
 .ghosts { animation: ghosts 1.5s ease-in forwards; }
+/* notes played live: they stay a little, then go */
+.live { animation: ghosts 2.5s ease-in forwards; }
 @keyframes ghosts { 0%, 25% { opacity: 1 } 100% { opacity: 0 } }
 
 /* On a touch screen: controls big enough for a finger, and no zooming or pulling the page itself. */

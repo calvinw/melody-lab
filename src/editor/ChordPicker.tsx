@@ -7,11 +7,12 @@ import { chordColor } from './colors.ts'
 import { setChord } from './actions.ts'
 import { Pick } from './Pick.tsx'
 
-export function ChordPicker({ bar, chord, left, width }: { bar: number; chord: Chord | null; left: number; width: number }) {
+export function ChordPicker({ bar, chord, left, width, sounding }: { bar: number; chord: Chord | null; left: number; width: number; /** null when the song is stopped */ sounding: boolean | null }) {
   const { song } = useStore(), color = chordColor(bar).name
   return (
     <Popover>
-      <PopoverTrigger className="absolute inset-y-0 overflow-hidden whitespace-nowrap border-l-2 border-(--chord) bg-(--chord)/16 text-left outline-none hover:bg-(--chord)/35 focus-visible:ring-2 focus-visible:ring-ring" style={{ left, width, '--chord': color } as CSSProperties}
+      <PopoverTrigger data-sounding={sounding ?? undefined}
+        className="absolute inset-y-0 overflow-hidden whitespace-nowrap border-l-2 border-(--chord) bg-(--chord)/16 text-left data-[sounding=true]:bg-(--chord)/55 data-[sounding=true]:shadow-[inset_0_0_0_2px_#fff] data-[sounding=false]:opacity-55 outline-none hover:bg-(--chord)/35 focus-visible:ring-2 focus-visible:ring-ring" style={{ left, width, '--chord': color } as CSSProperties}
         aria-label={`Bar ${bar + 1} chord: ${chord ? `${chordName(chord)}, ${chordNotes(chord).join(' ')}` : 'none'}. Change it`}>
         <span className={`ml-1 inline-block rounded-sm px-1.5 text-sm font-bold ${chord ? 'bg-(--chord) text-[#101114]' : 'text-muted-foreground'}`}>{chord ? chordName(chord) : 'none'}</span>
         {chord && <span className="ml-1.5 text-xs whitespace-nowrap text-[#c3c7d0]" data-testid="chord-notes">{chordNotes(chord).join(' ')}</span>}

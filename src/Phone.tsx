@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, Brush, Check, ChevronsDown, ChevronsUp, ClipboardPaste, Copy, Download, Eraser, Music, Pencil, Play, Redo2, Repeat, Scan, Shuffle, SlidersHorizontal, Square, SquareDashedMousePointer, Trash2, Undo2, Unlink, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Brush, Check, ChevronsDown, ChevronsUp, ClipboardPaste, Copy, Download, Eraser, Music, Pencil, Piano, Play, Redo2, Repeat, Scan, Shuffle, SlidersHorizontal, Square, SquareDashedMousePointer, Trash2, Undo2, Unlink, X } from 'lucide-react'
 import { Dialog, Tabs } from 'radix-ui'
 import { Button } from '@/components/ui/button'
 import * as act from './editor/actions.ts'
@@ -16,7 +16,7 @@ import { SettingsPanel } from './SettingsPanel.tsx'
 import { canRedo, canUndo, placed, redo, set, undo, useStore, type State, type Tool } from './store.ts'
 
 const TOOLS: [Tool, string, ReactNode][] = [
-  ['paint', 'Paint', <Brush key="i" />], ['draw', 'Draw', <Pencil key="i" />], ['select', 'Select', <SquareDashedMousePointer key="i" />], ['erase', 'Erase', <Eraser key="i" />],
+  ['paint', 'Paint', <Brush key="i" />], ['draw', 'Draw', <Pencil key="i" />], ['select', 'Select', <SquareDashedMousePointer key="i" />], ['erase', 'Erase', <Eraser key="i" />], ['live', 'Live', <Piano key="i" />],
 ]
 const MOVES: [1 | -1, boolean, string, ReactNode][] = [
   [-1, true, 'Down an octave', <ChevronsDown key="i" />], [-1, false, 'Down a step', <ArrowDown key="i" />], [1, false, 'Up a step', <ArrowUp key="i" />], [1, true, 'Up an octave', <ChevronsUp key="i" />],
@@ -40,9 +40,9 @@ export function Phone() {
   const show = (which: Sheet) => { setSheet(which); setOpen(true) }
   const play = <Key name={s.playing ? 'Stop' : 'Play'} strong onClick={toggle}>{s.playing ? <Square /> : <Play />}</Key>
   const tools = (
-    <div className={`flex gap-1 ${wide ? 'min-w-0 flex-[7]' : ''}`} role="toolbar" aria-label="Tools">
+    <div className={`flex gap-0.5 ${wide ? 'min-w-0 flex-[8]' : ''}`} role="toolbar" aria-label="Tools">
       {play}
-      {TOOLS.map(([t, name, icon]) => <Key key={t} name={name} on={s.tool === t} onClick={() => set({ tool: t })}>{icon}</Key>)}
+      {TOOLS.map(([t, name, icon]) => <Key key={t} name={name} on={s.tool === t} onClick={() => act.chooseTool(t)}>{icon}</Key>)}
       {([1, 2] as const).map((m) => <Key key={m} name={`Mel. ${m}`} on={s.melody === m} onClick={() => act.chooseMelody(m)}><span className="size-5 rounded-md border border-black/40" style={{ background: NOTES[m] }} /></Key>)}
     </div>
   )

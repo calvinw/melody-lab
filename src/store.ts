@@ -8,7 +8,7 @@ import type { Feel } from './rules/generate.ts'
 import { BAR, buildChords, PPQ, PROGRESSIONS, toBlocks, type Chord, type Melody, type Mode, type Note } from './rules/theory.ts'
 
 export interface SongState extends ChordStyle { tonic: number; mode: Mode; progression: string; bars: 4 | 8; chords: (Chord | null)[]; notes: Note[]; sevenths?: boolean }
-export type Tool = 'draw' | 'paint' | 'erase' | 'select'
+export type Tool = 'draw' | 'paint' | 'erase' | 'select' | 'live'
 export type Tab = 'settings' | 'chords'
 export type Track = Melody | 'chords'
 export interface State {

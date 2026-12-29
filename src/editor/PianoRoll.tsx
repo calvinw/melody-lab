@@ -1,10 +1,10 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointer, type ReactNode } from 'react'
 import { X } from 'lucide-react'
-import { hear, position, preview, wake } from '../player.ts'
+import { endLive, hear, playLive, position, preview, wake } from '../player.ts'
 import { chordHits, type Hit } from '../rules/comping.ts'
 import { paintRhythm } from '../rules/generate.ts'
 import { applyRules } from '../rules/rules.ts'
-import { BAR, chordNotes, inChord, keyLabel, LOW, melodyOf, noteName, pc, PPQ, scaleOver, TOP, toBlocks, type Chord, type Melody, type Mode, type Note } from '../rules/theory.ts'
+import { BAR, chordNotes, chordTones, inChord, keyLabel, LOW, melodyOf, nearest, noteName, pc, PPQ, scaleOver, TOP, toBlocks, type Chord, type Melody, type Mode, type Note } from '../rules/theory.ts'
 import { endOf, get, hold, holding, live, loopOf, placed, release, ruleSong, set, useStore, type State } from '../store.ts'
 import { chordColor, LINES, NOTES, ROWS } from './colors.ts'
 import { ChordPicker } from './ChordPicker.tsx'
@@ -29,15 +29,16 @@ const stacked = (s: State = get()) => [...placed(s)].sort((a, b) => +(melodyOf(a
 /** What a new note needs to belong to the current melody. */
 const mine = () => (get().melody === 1 ? {} : { melody: get().melody })
 
-/** Each bar's rows: the bar's own color for its chord (lighter for the root, if that is switched on), dark gray for the rest of the key, black outside it. */
-const Grid = memo(function Grid({ width, row: ROW, end, step, chords, tonic, mode, lit, roots, hits }: { width: number; row: number; end: number; step: number; chords: (Chord | null)[]; tonic: number; mode: Mode; lit: boolean; roots: boolean; hits: Hit[] }) {
+/** While playing live over the song, `now` is the bar that sounds, and its chord lights the rows of every bar.
+ *  Each bar's rows: the bar's own color for its chord (lighter for the root, if that is switched on), dark gray for the rest of the key, black outside it. */
+const Grid = memo(function Grid({ width, row: ROW, end, step, chords, tonic, mode, lit, roots, hits, now }: { width: number; row: number; end: number; step: number; chords: (Chord | null)[]; tonic: number; mode: Mode; lit: boolean; roots: boolean; hits: Hit[]; now: number | null }) {
   const x = (t: number) => (t / end) * width, yOf = (k: number) => (TOP - k) * ROW, HEIGHT = COUNT * ROW, letters = Math.min(16, ROW * 0.72)
-  const rows = [], blocks: ReactNode[] = [], lines = [], names: ReactNode[] = [], scales = chords.map((c) => scaleOver(tonic, mode, c))
+  const rows = [], blocks: ReactNode[] = [], lines = [], names: ReactNode[] = [], sounding = now === null ? chords : chords.map(() => chords[now]), scales = sounding.map((c) => scaleOver(tonic, mode, c))
   for (let k = TOP; k >= LOW; k--) {
-    chords.forEach((c, i) => {
+    sounding.forEach((c, i) => {
       const tone = lit && c && inChord(c, k)
       const struck = hits.filter((h) => h.key === k && Math.floor(h.start / BAR) === i), named = (i + 0.5) * BAR - PPQ / 4
-      const fill = tone ? chordColor(i)[roots && pc(k) === c.root ? 'root' : 'chord'] : scales[i].includes(pc(k)) ? ROWS.key : ROWS.outside
+      const fill = tone ? chordColor(now ?? i)[roots && pc(k) === c.root ? 'root' : 'chord'] : scales[i].includes(pc(k)) ? ROWS.key : ROWS.outside
       // just left of the middle, between two grid lines, so a note starting on beat 3 doesn't cut the letter in half
       if (tone || struck.length) names.push(<text key={`${k}-${i}`} data-name={`${k}-${i}`} x={x(named)} y={yOf(k) + ROW / 2 + letters * 0.35} textAnchor="middle" fontSize={letters} fontWeight={600} fill="#fff" fillOpacity={0.25} stroke={struck.some((h) => h.start < named && h.start + h.len > named) ? chordColor(i).played : fill} strokeWidth={5} paintOrder="stroke" pointerEvents="none">{noteName(k)}</text>)
       for (const h of struck) blocks.push(<rect key={`p${k}-${h.start}`} data-played={`${k}-${i}`} x={x(h.start) + 1.5} y={yOf(k) + 1} width={x(h.len) - 3} height={ROW - 2} rx={3} fill={chordColor(i).played} />)
@@ -50,11 +51,14 @@ const Grid = memo(function Grid({ width, row: ROW, end, step, chords, tonic, mod
   return <g>{rows}{blocks}{lines}{names}</g>
 })
 
+/** A note played with the Live tool. It is only on the screen, for a moment. */
+interface Played { id: number; start: number; len: number; key: number; drawn: number; melody: Melody; held: boolean }
 /** One stroke of the Paint tool: where its notes can start, the ones it has laid down, and where the mouse was (`y` in rows from the top). */
 interface Stroke { places: { start: number; len: number }[]; ids: Set<number>; tick: number; y: number }
 const pressAt = (p: { x: number; y: number }): Press => ({ clientX: p.x, clientY: p.y, button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false })
 
 type Gesture =
+  | { kind: 'live'; start: number; y: number; row: number; key: number }
   | { kind: 'move'; notes: Note[]; ids: Set<number>; shown: Map<number, number>; tick: number; row: number; heard: number | null; armed: boolean }
   | { kind: 'resize'; notes: Note[]; ids: Set<number>; grabbed: Note }
   | ({ kind: 'paint' } & Stroke)
@@ -73,6 +77,7 @@ export function PianoRoll() {
   const at = useRef({ bar: 0, row: 0, left: 0, top: 0, moved: false })
   const ROW = Math.round(zoom.row ?? usual), HEIGHT = COUNT * ROW, yOf = (k: number) => (TOP - k) * ROW
   const [landed, setLanded] = useState<string | null>(null), touching = useRef(false), byHand = useRef(false)
+  const [lives, setLives] = useState<Played[]>([]), [bar0, setBar0] = useState<number | null>(null), liveId = useRef(0)
   const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
   const pressed = useRef<(number | null)[]>([]) // the notes under the last two presses, for the double click
   const { song } = s, end = endOf(song), notes = stacked(s), loop = loopOf(s)
@@ -181,6 +186,7 @@ export function PianoRoll() {
         if (Math.abs(left - el.scrollLeft) > 1) el.scrollLeft = left
       }
       seen = el?.scrollLeft ?? 0
+      setBar0(p === null ? null : Math.min(get().song.bars - 1, Math.floor(p / BAR)))
       if (head.current) {
         head.current.style.opacity = p === null ? '0' : '1'
         if (p !== null) head.current.style.transform = `translateX(${(p / end) * width}px)`
@@ -189,11 +195,42 @@ export function PianoRoll() {
     }
     draw()
     const line = head.current
-    return () => { cancelAnimationFrame(frame); if (line) line.style.opacity = '0' }
+    return () => { cancelAnimationFrame(frame); setBar0(null); if (line) line.style.opacity = '0' }
   }, [s.playing, end, width, KEYS])
+
+  /** Plays a note being drawn or moved, and shows its name while a finger covers it. */
+  const sound = (key: number, melody?: Melody) => {
+    hear(key, melody)
+    if (touching.current) setLanded(keyLabel(key))
+  }
+  /** The note a row gives when played live: the nearest of the chord that sounds now, or of the bar it is in when the song is stopped. */
+  const landing = (row: number, tick: number) => {
+    const { rules, song: { chords: all } } = get(), p = position(), chord = all[Math.min(all.length - 1, Math.floor((p ?? tick) / BAR))]
+    const key = rules.snap && chord ? nearest(row, chordTones(chord)) : row
+    return key > TOP ? key - 12 : key < LOW ? key + 12 : key
+  }
+  /** Plays along with the pointer: a new note in each new box it gets to, unless the box beside it lands on the same one. */
+  const playAt = (tick: number, y: number) => {
+    const g = gesture.current?.kind === 'live' ? gesture.current : null, { step, melody } = get()
+    // a small shake over a row's edge stays in the row
+    const row = g && y > g.y - SHAKE && y < g.y + 1 + SHAKE ? g.row : clamp(TOP - Math.floor(y), LOW, TOP)
+    const start = Math.floor(tick / step) * step, key = landing(row, tick)
+    if (g && g.start === start && g.key === key) { gesture.current = { ...g, row, y: TOP - row }; return }
+    gesture.current = { kind: 'live', start, y: TOP - row, row, key }
+    playLive(key)
+    if (touching.current) setLanded(keyLabel(key))
+    const id = ++liveId.current
+    setLives((l) => [...l.slice(-60).map((n) => (n.held ? { ...n, held: false } : n)), { id, start, len: Math.min(step, end - start), key, drawn: row, melody, held: true }])
+  }
+  const stopLive = () => {
+    gesture.current = null
+    endLive()
+    setLives((l) => l.map((n) => (n.held ? { ...n, held: false } : n)))
+  }
   useEffect(() => {
     const cancel = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || !gesture.current) return
+      if (gesture.current.kind === 'live') return stopLive()
       gesture.current = null
       setBox(null)
       release(false)
@@ -201,12 +238,12 @@ export function PianoRoll() {
     window.addEventListener('keydown', cancel)
     return () => window.removeEventListener('keydown', cancel)
   }, [])
-
-  /** Plays a note being drawn or moved, and shows its name while a finger covers it. */
-  const sound = (key: number, melody?: Melody) => {
-    hear(key, melody)
-    if (touching.current) setLanded(keyLabel(key))
-  }
+  // a note held over a change of chord goes along with it
+  useEffect(() => {
+    const g = gesture.current
+    if (g?.kind === 'live' && bar0 !== null) playAt(g.start, g.y)
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only when another bar sounds
+  }, [bar0])
   const spot = (e: { clientX: number; clientY: number }) => {
     const r = grid.current!.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top
     return { px, py, tick: Math.max(0, Math.min(end - 1, (px / width) * end)), row: Math.max(LOW, Math.min(TOP, TOP - Math.floor(py / ROW))) }
@@ -277,6 +314,7 @@ export function PianoRoll() {
     const at = spot(e), hit = noteAt(at.px, at.py), st = get(), cmd = e.metaKey || e.ctrlKey
     pressed.current = [pressed.current.at(-1) ?? null, hit?.n.id ?? null]
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    if (st.tool === 'live') { if (e.button === 0) playAt(at.tick, at.py / ROW); return }
     if (e.button === 2 || (e.button === 0 && !cmd && st.tool === 'erase')) {
       hold()
       gesture.current = { kind: 'erase' }
@@ -341,10 +379,11 @@ export function PianoRoll() {
     if (!g) {
       if (!over) return
       const hit = noteAt(at.px, at.py), cmd = e.metaKey || e.ctrlKey
-      over.style.cursor = cmd ? 'crosshair' : st.tool === 'paint' && !e.shiftKey ? 'default' : hit ? (st.tool === 'erase' ? 'not-allowed' : hit.edge ? 'ew-resize' : 'grab') : st.tool === 'select' ? 'crosshair' : 'default'
+      over.style.cursor = st.tool === 'live' ? 'pointer' : cmd ? 'crosshair' : st.tool === 'paint' && !e.shiftKey ? 'default' : hit ? (st.tool === 'erase' ? 'not-allowed' : hit.edge ? 'ew-resize' : 'grab') : st.tool === 'select' ? 'crosshair' : 'default'
       return
     }
-    if (g.kind === 'erase') {
+    if (g.kind === 'live') playAt(at.tick, at.py / ROW)
+    else if (g.kind === 'erase') {
       const hit = noteAt(at.px, at.py)
       if (hit) erase(hit.n.id)
     } else if (g.kind === 'paint') paintAt(g, at.tick, at.py / ROW)
@@ -378,6 +417,7 @@ export function PianoRoll() {
   }
   function up(keep = true) {
     const g = gesture.current
+    if (g?.kind === 'live') return stopLive()
     gesture.current = null
     if (!g) return
     if (g.kind === 'box') {
@@ -397,7 +437,8 @@ export function PianoRoll() {
     press: (p) => { touching.current = true; down(pressAt(p), true) },
     move: (p) => drag(pressAt(p)),
     lift: () => { up(); endTouch() },
-    undo: () => { gesture.current = null; setBox(null); release(false); endTouch() },
+    undo: () => { if (gesture.current?.kind === 'live') stopLive(); gesture.current = null; setBox(null); release(false); endTouch() },
+    atOnce: () => get().tool === 'live',
     hold(p) {
       const spotted = spot(pressAt(p)), hit = noteAt(spotted.px, spotted.py)
       if (!hit) return false
@@ -413,7 +454,7 @@ export function PianoRoll() {
   useEffect(() => {
     fingers.current = new Fingers({
       press: (p) => newest.current.press(p), move: (p) => newest.current.move(p), lift: (p) => newest.current.lift(p), undo: () => newest.current.undo(),
-      hold: (p) => newest.current.hold(p), view: (a, b, by, axis) => newest.current.view(a, b, by, axis),
+      hold: (p) => newest.current.hold(p), atOnce: () => newest.current.atOnce(), view: (a, b, by, axis) => newest.current.view(a, b, by, axis),
     })
     return () => clearTimeout(waiting.current)
   }, [])
@@ -505,7 +546,7 @@ export function PianoRoll() {
           <div className="sticky left-0 z-10 flex items-start bg-[#26333b] px-1.5 pt-2.5 text-[11px] text-muted-foreground" style={{ width: KEYS, height: LANE + RULER }}>{!small && 'Chords'}</div>
           <div style={{ width }}>
             <div className="relative" style={{ height: LANE }}>
-              {song.chords.map((c, i) => <ChordPicker key={i} bar={i} chord={c} left={x(i * BAR)} width={x(BAR)} />)}
+              {song.chords.map((c, i) => <ChordPicker key={i} bar={i} chord={c} left={x(i * BAR)} width={x(BAR)} sounding={bar0 === null ? null : bar0 === i} />)}
             </div>
             <div {...ruler} className="relative cursor-pointer touch-none border-b border-[#0e1519] bg-[#1d282f]" style={{ height: RULER }} data-testid="ruler" title={part ? 'Drag the loop to move it, or its ends to change it. Click it to remove it (Esc)' : 'Drag to loop a stretch, or click a bar'}>
               {part && <div data-testid="stretch" className="absolute inset-y-0 rounded-sm border-x-6 border-foreground bg-foreground/20" style={{ left: x(part[0]), width: x(part[1] - part[0]) }}>
@@ -527,7 +568,7 @@ export function PianoRoll() {
           <div className="relative" style={{ width, height: HEIGHT }}>
             <svg ref={grid} width={width} height={HEIGHT} className="block touch-none" role="img" aria-label={`Piano roll with ${notes.length} notes`} data-testid="grid"
               {...pointer} onDoubleClick={twice} onContextMenu={(e) => e.preventDefault()}>
-              <Grid width={width} row={ROW} end={end} step={s.step} chords={song.chords} tonic={song.tonic} mode={song.mode} lit={s.rules.snap} roots={s.showRoots} hits={hits} />
+              <Grid width={width} row={ROW} end={end} step={s.step} chords={song.chords} tonic={song.tonic} mode={song.mode} lit={s.rules.snap} roots={s.showRoots} hits={hits} now={s.tool === 'live' ? bar0 : null} />
               {part && <><rect x={0} y={0} width={x(part[0])} height={HEIGHT} fill="#000" fillOpacity={0.35} /><rect x={x(part[1])} y={0} width={width - x(part[1])} height={HEIGHT} fill="#000" fillOpacity={0.35} /></>}
               {s.ghosts.length > 0 && (
                 // a new key for each move starts the fade again
@@ -557,6 +598,16 @@ export function PianoRoll() {
                     // each fades on its own, so a stroke leaves a trail
                     return <g key={`${n.id}:${n.start}:${n.drawn}`} className="ghosts" data-trace={n.drawn} onAnimationEnd={() => set({ trace: new Set([...get().trace].filter((i) => i !== n.id)) })}><rect {...at} stroke="#000" strokeWidth={1.5} /><rect {...at} stroke="#fff" strokeDasharray="4 3" /></g>
                   })}
+                </g>
+              )}
+              {lives.length > 0 && (
+                <g pointerEvents="none" data-testid="live">
+                  {lives.map((n) => (
+                    <g key={n.id} data-live={n.key} className={n.held ? undefined : 'live'} onAnimationEnd={() => setLives((l) => l.filter((o) => o.id !== n.id))}>
+                      {n.drawn !== n.key && <rect x={x(n.start) + 1.5} y={yOf(n.drawn) + 1.5} width={Math.max(4, x(n.len) - 3)} height={ROW - 3} rx={3} fill="none" stroke="#fff" strokeOpacity={0.6} strokeDasharray="4 3" />}
+                      <rect x={x(n.start) + 1} y={yOf(n.key) + 1} width={Math.max(4, x(n.len) - 1.5)} height={ROW - 2} rx={3} fill={NOTES[n.melody]} stroke="#fff" strokeWidth={2} />
+                    </g>
+                  ))}
                 </g>
               )}
               {box && <rect x={box.x} y={box.y} width={box.w} height={box.h} fill="#7fb0e6" fillOpacity={0.15} stroke="#7fb0e6" />}
