@@ -9,6 +9,8 @@ import { ChordPicker } from './ChordPicker.tsx'
 import { toggleFree } from './actions.ts'
 import { move, nextId, paste, resize } from './ops.ts'
 
+/** How many pixels back a painting mouse goes before it counts as turning round, not as a shaky hand. */
+const TURN = 16
 const ROW = 18, KEYS = 54, LANE = 34, RULER = 26
 const HEIGHT = (TOP - LOW + 1) * ROW
 const black = (k: number) => [1, 3, 6, 8, 10].includes(pc(k))
@@ -41,7 +43,7 @@ const Grid = memo(function Grid({ width, end, step, chords, tonic, mode, lit, ro
 })
 
 /** One stroke of the Paint tool. */
-interface Stroke { painted: Set<number>; places: { start: number; len: number }[]; tick: number; row: number }
+interface Stroke { painted: Set<number>; places: { start: number; len: number }[]; tick: number; row: number; /** the way it is going, and how far it has got */ dir: 1 | -1 | 0; far: number }
 type Gesture =
   | { kind: 'move'; notes: Note[]; ids: Set<number>; shown: Map<number, number>; tick: number; row: number; heard: number | null; armed: boolean }
   | { kind: 'resize'; notes: Note[]; ids: Set<number>; grabbed: Note }
@@ -125,7 +127,17 @@ export function PianoRoll() {
   /** Paints a note in each place the mouse crosses, at the height it had there, on top of what is there; a pitch already
    *  sounding is left alone. A note that snaps leaves an outline where the mouse was. */
   const paintAt = (g: Stroke, tick: number, row: number) => {
-    const { rules, melody } = get(), was = { tick: g.tick, row: g.row }, back = tick < was.tick
+    const { rules, melody } = get(), was = { tick: g.tick, row: g.row }
+    // turned round: the way back is a line of its own, from where the mouse turned
+    if (g.dir && (g.far - tick) * g.dir > (TURN / width) * end) {
+      g.painted.clear()
+      g.dir = g.dir === 1 ? -1 : 1
+      was.tick = g.far
+      was.row = row
+      g.far = tick
+    } else if (!g.dir && tick !== g.far) g.dir = tick > g.far ? 1 : -1
+    if ((tick - g.far) * g.dir > 0) g.far = tick
+    const back = tick < was.tick
     const crossed = g.places.filter((p) => p.start <= Math.max(tick, was.tick) && p.start + p.len > Math.min(tick, was.tick))
     g.tick = tick
     g.row = row
@@ -193,7 +205,7 @@ export function PianoRoll() {
       return
     }
     if (st.tool === 'paint') {
-      const g = { kind: 'paint' as const, painted: new Set<number>(), places: places(), tick: at.tick, row: at.row }
+      const g = { kind: 'paint' as const, painted: new Set<number>(), places: places(), tick: at.tick, row: at.row, dir: 0 as const, far: at.tick }
       gesture.current = g
       set({ selected: new Set() })
       return paintAt(g, at.tick, at.row)
