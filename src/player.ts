@@ -1,6 +1,7 @@
 // Plays the melody and chords with Web Audio. It reads the song a moment ahead of the sound, so edits are heard at once.
 import { limiter, playNote, type ChordSound } from './instruments.ts'
 import { chordHits } from './rules/comping.ts'
+import { due } from './rules/generate.ts'
 import { BAR, melodyOf, PPQ, toBlocks, type Melody } from './rules/theory.ts'
 import { get, loopOf, placed, set, type Track } from './store.ts'
 
@@ -82,7 +83,7 @@ function endUnder(fade: number) {
   setTimeout(() => was.out.disconnect(), fade * 8000)
 }
 /** Takes the song to a bar, or sounds the bar's chord if the song is stopped. */
-function goLive(bar: number) {
+export function goLive(bar: number) {
   liveBar = bar
   const { song, chordSound, on } = get(), block = toBlocks(song.chords).filter((b) => b.start === bar * BAR)
   if (run || !on.chords || !block.length) return endUnder(0.05)
@@ -98,6 +99,7 @@ function goLive(bar: number) {
 }
 /** Ends the note played live: at once for the next one, gently when the finger lifts. */
 export function endLive() {
+  clearInterval(rhythm)
   liveBar = null
   // the chord waits a little, for the next note in the same bar
   if (under) under.end = window.setTimeout(() => endUnder(0.3), 900)
@@ -111,13 +113,35 @@ function letGo(fade: number) {
   setTimeout(() => out.disconnect(), fade * 8000)
 }
 /** A note played by hand in a bar, with the bar's chord: it sounds until the next one or `endLive`. */
-export function playLive(key: number, bar: number) {
+export function playLive(key: number, bar: number, wait = 0, long = 8) {
   goLive(bar)
   const { melody, sounds } = get(), c = context(), out = c.createGain()
   letGo(0.02)
   held = out
   out.connect(speakers!)
-  playNote(c, sounds[melody], key, c.currentTime + 0.003, 8, out, loud(melody))
+  playNote(c, sounds[melody], key, c.currentTime + 0.003 + wait, long, out, loud(melody))
+}
+let rhythm = 0
+const SOON = 0.025
+/** Plays a rhythm by hand, in time with the song, or from the first note on if the song is stopped. `strike` is asked for
+ *  each note just before it sounds, so it follows the hand. The first one comes at once. It goes on until `endLive`. */
+export function playRhythm(places: { start: number; len: number }[], total: number, strike: (len: number) => { key: number; bar: number }) {
+  const c = context(), began = c.currentTime, perTick = () => 60 / get().bpm / PPQ
+  // only the place in the bar counts, as the song may go from bar to bar meanwhile
+  const place = () => (position() ?? (c.currentTime - began) / perTick()) % BAR
+  let last = place(), now = last, done = now + PPQ / 4
+  const play = (len: number, wait: number) => { const { key, bar } = strike(len); playLive(key, bar, wait, len * perTick()) }
+  clearInterval(rhythm)
+  play((due(places, total, done, now + total + PPQ)[0]?.at ?? now + PPQ) - now, 0)
+  rhythm = window.setInterval(() => {
+    const p = place(), by = (p - last + BAR) % BAR
+    if (by > BAR / 2) return
+    last = p
+    now += by
+    const to = now + SOON / perTick()
+    for (const n of due(places, total, done, to)) play(n.place.len, Math.max(0, n.at - now) * perTick())
+    done = Math.max(done, to)
+  }, 10)
 }
 /** The same for a note being drawn or moved, unless that is switched off. */
 export function hear(key: number, melody?: Melody) {

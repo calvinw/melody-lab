@@ -1,8 +1,8 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointer, type ReactNode } from 'react'
 import { X } from 'lucide-react'
-import { endLive, hear, playLive, position, preview, wake } from '../player.ts'
+import { endLive, goLive, hear, playLive, playRhythm, position, preview, wake } from '../player.ts'
 import { chordHits, type Hit } from '../rules/comping.ts'
-import { paintRhythm } from '../rules/generate.ts'
+import { paintRhythm, type Feel } from '../rules/generate.ts'
 import { applyRules } from '../rules/rules.ts'
 import { BAR, chordNotes, chordTones, inChord, keyLabel, LOW, melodyOf, nearest, noteName, pc, PPQ, scaleOver, TOP, toBlocks, type Chord, type Melody, type Mode, type Note } from '../rules/theory.ts'
 import { endOf, get, hold, holding, live, loopOf, placed, release, ruleSong, set, useStore, type State } from '../store.ts'
@@ -57,7 +57,7 @@ interface Stroke { places: { start: number; len: number }[]; ids: Set<number>; t
 const pressAt = (p: { x: number; y: number }): Press => ({ clientX: p.x, clientY: p.y, button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false })
 
 type Gesture =
-  | { kind: 'live'; start: number; y: number; row: number; key: number }
+  | { kind: 'live'; start: number; y: number; row: number; key: number; rhythm: boolean }
   | { kind: 'move'; notes: Note[]; ids: Set<number>; shown: Map<number, number>; tick: number; row: number; heard: number | null; armed: boolean }
   | { kind: 'resize'; notes: Note[]; ids: Set<number>; grabbed: Note }
   | ({ kind: 'paint' } & Stroke)
@@ -208,19 +208,36 @@ export function PianoRoll() {
     const key = rules.snap && chord ? nearest(row, chordTones(chord)) : row
     return key > TOP ? key - 12 : key < LOW ? key + 12 : key
   }
-  /** Plays along with the pointer: a new note in each new box it gets to, unless the box beside it lands on the same one. */
+  /** Plays along with the pointer: a new note in each new box it gets to, or, with a paint rhythm, notes in that rhythm
+   *  at the height where the pointer is. */
   const playAt = (tick: number, y: number) => {
-    const g = gesture.current?.kind === 'live' ? gesture.current : null, { step, melody } = get()
+    const g = gesture.current?.kind === 'live' ? gesture.current : null, { step, paint, song: { bars } } = get()
     // a small shake over a row's edge stays in the row
     const row = g && y > g.y - SHAKE && y < g.y + 1 + SHAKE ? g.row : clamp(TOP - Math.floor(y), LOW, TOP)
     const start = Math.floor(tick / step) * step, key = landing(row, tick)
     if (g && g.start === start && g.key === key) { gesture.current = { ...g, row, y: TOP - row }; return }
-    gesture.current = { kind: 'live', start, y: TOP - row, row, key }
-    playLive(key, Math.floor(start / BAR))
-    if (!get().playing) setBar0(Math.floor(start / BAR))
+    const rhythm = g ? g.rhythm : paint !== 'last', bar = Math.floor(start / BAR)
+    gesture.current = { kind: 'live', start, y: TOP - row, row, key, rhythm }
+    if (!get().playing) setBar0(bar)
+    if (!rhythm) {
+      playLive(key, bar)
+      return show(step)
+    }
+    if (g) return goLive(bar)
+    playRhythm(paintRhythm(paint as Feel, bars), bars * BAR, (len) => {
+      show(len)
+      const now = gesture.current as Gesture & { kind: 'live' }
+      return { key: now.key, bar: Math.floor(now.start / BAR) }
+    })
+  }
+  /** Shows the note that is played live now. */
+  const show = (len: number) => {
+    const g = gesture.current
+    if (g?.kind !== 'live') return
+    const { start, key, row } = g, { melody } = get()
     if (touching.current) setLanded(keyLabel(key))
     const id = ++liveId.current
-    setLives((l) => [...l.slice(-60).map((n) => (n.held ? { ...n, held: false } : n)), { id, start, len: Math.min(step, end - start), key, drawn: row, melody, held: true }])
+    setLives((l) => [...l.slice(-60).filter((n) => n.key !== key || n.start !== start).map((n) => (n.held ? { ...n, held: false } : n)), { id, start, len: Math.min(len, end - start), key, drawn: row, melody, held: true }])
   }
   const stopLive = () => {
     gesture.current = null

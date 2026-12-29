@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import cases from './cases.json'
 import { chordHits, type ChordRhythm } from './comping.ts'
-import { paintRhythm, randomMelody, type Feel } from './generate.ts'
+import { due, paintRhythm, randomMelody, type Feel } from './generate.ts'
 import { applyRules, DEFAULT_RULES } from './rules.ts'
 import { BAR, buildChords, inChord, chordAt, NAMES, pc, PPQ, PROGRESSIONS, scaleOver, seventh, toBlocks, triad, voicings, type Chord, type ChordType, type Mode } from './theory.ts'
 
@@ -126,4 +126,12 @@ it('plays the chords in each rhythm, inside the bar and without one key twice at
         expect(hits.filter((o) => o.key === h.key && o.start < h.start + h.len && o.start + o.len > h.start)).toHaveLength(1)
       }
     }
+})
+
+it('repeats a rhythm for playing live', () => {
+  const places = [{ start: 0 }, { start: 3 }], at = (from: number, to: number) => due(places, 4, from, to).map((n) => n.at)
+  expect(at(0, 8)).toEqual([3, 4, 7, 8])
+  expect(at(3, 3)).toEqual([])
+  expect(at(4.5, 6.9)).toEqual([])
+  expect(at(10, 12)).toEqual([11, 12])
 })

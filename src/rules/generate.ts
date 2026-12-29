@@ -49,3 +49,14 @@ export function randomMelody(song: Song, fromBar: number, toBar: number, feel: F
     return { ...s, key }
   })
 }
+
+/** The notes of a rhythm, repeated every `total` ticks, that start after `from` and no later than `to`. */
+export function due<T extends { start: number }>(places: T[], total: number, from: number, to: number): { at: number; place: T }[] {
+  const out: { at: number; place: T }[] = []
+  for (let n = Math.floor(from / total); n * total <= to; n++)
+    for (const place of places) {
+      const at = place.start + n * total
+      if (at > from && at <= to) out.push({ at, place })
+    }
+  return out
+}

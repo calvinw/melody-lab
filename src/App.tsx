@@ -38,7 +38,7 @@ const KEYS: [string, string][] = [
   ['Shift ↑ ↓', 'Next pitch up or down'], [`${cmd} ↑ ↓`, 'Up or down an octave'], [`${alt}↑ ↓`, 'Move the whole melody up or down: about one chord note, or a semitone with Snap to chords off'], [`${alt}Shift ↑ ↓`, 'Move the whole melody an octave'], ['Shift ← →', 'Move by one grid step'], ['Shift Q', 'Move note starts to the grid'],
   [`${cmd} wheel, or pinch`, 'Zoom in or out (PageUp, PageDown)'], [`${cmd} ${alt}wheel`, 'Taller or shorter rows'], ['Shift 1  2  4', 'Show one bar, four bars, or all of them'],
   ['Strip above the piano roll', 'Drag the box to scroll, its ends to zoom; double-click to show everything'],
-  ['L', 'Live tool: play by hand with the chord of the bar you are in; nothing is added'],
+  ['L', 'Live tool: play by hand with the chord of the bar you are in; nothing is added'], ['Live with a paint rhythm', 'Hold, and it plays in that rhythm at the height of the mouse'],
   ['S', 'Hide or show the sidebar'],
   ['Drag across the bar numbers', 'Loop that stretch; drag either end to change it'], ['Click a bar number', 'Loop that bar'], ['Drag the loop', 'Move it'], ['Click the loop, or Esc', 'Remove it, to loop the whole song again'],
   [`${cmd} Enter`, 'Loop around the selected notes'], ['Space', 'Play or stop'], [`${cmd}Z  ${cmd}Shift Z`, 'Undo, redo'], ['1  2', 'Draw in melody 1 or 2; selected notes move to it'], ['P  B  E  D', 'Draw, Paint, Select, Delete tools'],
@@ -87,7 +87,7 @@ function Desktop() {
         <ToggleGroup type="single" variant="outline" spacing={0} value={s.tool} onValueChange={(v) => v && act.chooseTool(v as Tool)} aria-label="Tool">
           {TOOLS.map(([t, name, key, icon]) => <ToggleGroupItem key={t} value={t} title={`${name} (${key})`} className="gap-1.5 data-[state=on]:bg-foreground data-[state=on]:text-background">{icon}{name}</ToggleGroupItem>)}
         </ToggleGroup>
-        <Pick label="Paint rhythm" className="w-32" value={s.paint} onChange={(v) => set({ paint: v as State['paint'], tool: 'paint' })} options={[['last', 'Last length'], ['calm', 'Calm'], ['medium', 'Medium'], ['busy', 'Busy']]} />
+        <Pick label="Paint rhythm" className="w-32" value={s.paint} onChange={(v) => set({ paint: v as State['paint'], tool: s.tool === 'live' ? 'live' : 'paint' })} options={[['last', 'Last length'], ['calm', 'Calm'], ['medium', 'Medium'], ['busy', 'Busy']]} />
         <div className="grid gap-1">
           <span id="melody" className="text-xs text-muted-foreground">Melody</span>
           <ToggleGroup type="single" variant="outline" spacing={0} value={String(s.melody)} aria-labelledby="melody" onValueChange={(v) => act.chooseMelody((+v || s.melody) as Melody)}>

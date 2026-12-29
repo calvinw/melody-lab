@@ -65,6 +65,8 @@ and adds nothing. A note sounds until the next box or until it is let go, then i
 decides the chord: with Snap on, notes land on it, and it is what sounds. A playing song goes to that bar, keeping its place
 in the beat, stays there while the pointer is down, and carries on from there. When the song is stopped, the bar's chord
 sounds by itself. The chord that sounds is framed in the chord row. On a phone it starts as soon as the finger lands.
+With Paint rhythm on Calm, Medium or Busy, holding the pointer down plays that rhythm by itself, in time with the song,
+at the height where the pointer is; each press makes a new rhythm.
 
 **Phones and small screens:** the piano roll fills the screen, with Play, the tools and melody 1 or 2 at the bottom, or all
 in one row sideways. Melody, Chords and Settings open in a sheet. One finger uses the tool, two fingers move the view and

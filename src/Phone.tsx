@@ -111,7 +111,7 @@ function MelodyPanel() {
   return (
     <>
       <h2 className="font-semibold">Paint</h2>
-      <Pick beside label="Rhythm" value={s.paint} onChange={(v) => set({ paint: v as State['paint'], tool: 'paint' })} options={[['last', 'Last length'], ...feels]} />
+      <Pick beside label="Rhythm" value={s.paint} onChange={(v) => set({ paint: v as State['paint'], tool: s.tool === 'live' ? 'live' : 'paint' })} options={[['last', 'Last length'], ...feels]} />
       <hr />
       <h2 className="font-semibold">Random melody</h2>
       <Pick beside label="Feel" value={s.feel} onChange={(v) => set({ feel: v as Feel })} options={feels.map((f) => f)} />
