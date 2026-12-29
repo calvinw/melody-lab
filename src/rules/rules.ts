@@ -13,7 +13,8 @@
 //      neighbor: goes back to where it came from (C D C)
 //    A free note is never moved, but the notes around it may step to and from it.
 //    Before and after mean in the same line, and so does alone. Each melody is a line of its own, and a melody can have
-//    more than one: a stroke painted over another. Lines are placed one after another, so a new one moves none of the old.
+//    more than one: a stroke painted over another. Lines are placed one after another, so a new one moves none of the old. Lines of
+//    one melody may land on the same note: a second note put there stacks on the first, as in any piano roll.
 //    A run settles together: when a note loses its place, the notes that leaned on it are looked at again.
 import { chordAt, chordTones, lineOf, melodyOf, nearest, PPQ, scaleOver, inChord, type ChordBlock, type Mode, type Note } from './theory.ts'
 
@@ -37,22 +38,22 @@ export function applyRules(notes: Note[], song: Song, rules: Rules): Placed[] {
   if (!rules.snap) return out
 
   // line by line, melody 1 first and older lines first, so a new line never moves the ones that were there
-  const taken = new Set<string>()
+  const first = new Set<string>(), none = new Set<string>() // where melody 1 sounds, for melody 2 to keep off
   const lines = new Map<string, Placed[]>()
   for (const n of [...out].sort((a, b) => melodyOf(a) - melodyOf(b) || lineOf(a) - lineOf(b))) {
     const id = `${melodyOf(n)}:${lineOf(n)}`
     lines.set(id, [...(lines.get(id) ?? []), n])
   }
   for (const line of lines.values()) {
-    snapping(line, song, taken)
+    snapping(line, song, melodyOf(line[0]) === 2 ? first : none)
     // rule 2: give every quick note its place in the key, then take back the ones that don't move by step
     if (rules.passing || rules.neighbor) stepping(line, song, rules)
-    for (const n of line) if (n.why !== 'free' && n.why !== 'noChord') taken.add(`${n.start}:${n.key}`)
+    if (melodyOf(line[0]) === 1) for (const n of line) if (n.why !== 'free' && n.why !== 'noChord') first.add(`${n.start}:${n.key}`)
   }
   return out
 }
 
-/** Rule 1 for the notes of one line, in order. `others` holds where the lines before it start and sound. */
+/** Rule 1 for the notes of one line, in order. `others` holds where the other melody starts and sounds. */
 function snapping(line: Placed[], song: Song, others: ReadonlySet<string>) {
   const mine = new Set<string>()
   for (const n of line) {

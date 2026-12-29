@@ -99,3 +99,11 @@ it('never moves a line that is there when another is laid over it', () => {
         }
       }
 })
+
+it('stacks a second line of the same melody on the same chord note', () => {
+  const song = { tonic: 0, mode: 'major' as Mode, blocks: toBlocks([parse('C')]) }
+  const note = (id: number, more = {}) => ({ id, start: 0, len: PPQ, key: 62, ...more })
+  const keys = (...notes: ReturnType<typeof note>[]) => applyRules(notes, song, DEFAULT_RULES).sort((a, b) => a.id - b.id).map((n) => n.key)
+  expect(keys(note(0), note(1, { line: 1 }), note(2, { line: 2 }))).toEqual([60, 60, 60])
+  expect(keys(note(0), note(1, { line: 1, melody: 2 }))).toEqual([60, 64])
+})
