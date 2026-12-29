@@ -38,6 +38,10 @@ Times there are in beats and every case is in C major. In the code, times are ti
 3. **Two melodies.** Each is a line of its own for rule 2. Where both start together on the same chord note, melody 1 keeps
    it and melody 2 goes to the nearest other one.
 
+A melody can have several **lines**, such as one paint stroke above another. Rule 2 looks at one line at a time, and older
+lines are placed first, so a new line never moves the ones that were there. Notes carry a `line` number; without one they
+are the melody's first line.
+
 A **free** note is outside the rules and stays where it was put.
 
 A note remembers the pitch it was drawn at. The snap only decides where it sounds, so switching the snap off shows the

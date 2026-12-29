@@ -12,9 +12,10 @@
 //      passing:  carries on in the same direction (C D E)
 //      neighbor: goes back to where it came from (C D C)
 //    A free note is never moved, but the notes around it may step to and from it.
-//    Before and after mean in the same melody, and so does alone: each melody is a line of its own.
+//    Before and after mean in the same line, and so does alone. Each melody is a line of its own, and a melody can have
+//    more than one: a stroke painted over another. Lines are placed one after another, so a new one moves none of the old.
 //    A run settles together: when a note loses its place, the notes that leaned on it are looked at again.
-import { chordAt, chordTones, melodyOf, nearest, PPQ, scaleOver, inChord, type ChordBlock, type Melody, type Mode, type Note } from './theory.ts'
+import { chordAt, chordTones, lineOf, melodyOf, nearest, PPQ, scaleOver, inChord, type ChordBlock, type Mode, type Note } from './theory.ts'
 
 export interface Rules {
   snap: boolean
@@ -35,33 +36,45 @@ export function applyRules(notes: Note[], song: Song, rules: Rules): Placed[] {
     .map((n) => ({ ...n, drawn: n.key, why: 'drawn' }))
   if (!rules.snap) return out
 
-  // rule 1
-  const taken = new Map<string, Melody>()
-  const lines = ([1, 2] as const).map((m) => out.filter((n) => melodyOf(n) === m))
-  for (const n of lines.flat()) {
+  // line by line, melody 1 first and older lines first, so a new line never moves the ones that were there
+  const taken = new Set<string>()
+  const lines = new Map<string, Placed[]>()
+  for (const n of [...out].sort((a, b) => melodyOf(a) - melodyOf(b) || lineOf(a) - lineOf(b))) {
+    const id = `${melodyOf(n)}:${lineOf(n)}`
+    lines.set(id, [...(lines.get(id) ?? []), n])
+  }
+  for (const line of lines.values()) {
+    snapping(line, song, taken)
+    // rule 2: give every quick note its place in the key, then take back the ones that don't move by step
+    if (rules.passing || rules.neighbor) stepping(line, song, rules)
+    for (const n of line) if (n.why !== 'free' && n.why !== 'noChord') taken.add(`${n.start}:${n.key}`)
+  }
+  return out
+}
+
+/** Rule 1 for the notes of one line, in order. `others` holds where the lines before it start and sound. */
+function snapping(line: Placed[], song: Song, others: ReadonlySet<string>) {
+  const mine = new Set<string>()
+  for (const n of line) {
     if (n.free) { n.why = 'free'; continue }
     const chord = chordAt(song.blocks, n.start)
     if (!chord) { n.why = 'noChord'; continue }
-    const tones = chordTones(chord)
+    const tones = chordTones(chord), at = (k: number) => `${n.start}:${k}`, full = (k: number) => mine.has(at(k)) || others.has(at(k))
     const near = nearest(n.drawn, tones)
     let key = near
-    if (melodyOf(n) === 2 && taken.get(`${n.start}:${near}`) === 1) key = nearestOpen(n.drawn, tones, (k) => !taken.has(`${n.start}:${k}`)) ?? near
-    while (taken.has(`${n.start}:${key}`)) {
+    if (others.has(at(near))) key = nearestOpen(n.drawn, tones, (k) => !full(k)) ?? near
+    while (full(key)) {
       do key++
       while (key <= 127 && !tones.includes(key % 12))
       if (key > 127) { key = near; break }
     }
-    taken.set(`${n.start}:${key}`, melodyOf(n))
+    mine.add(at(key))
     n.key = key
     n.why = key !== near ? 'apart' : key === n.drawn ? 'chord' : 'snapped'
   }
-
-  // rule 2: give every quick note its place in the key, then take back the ones that don't move by step
-  if (rules.passing || rules.neighbor) lines.forEach((line) => stepping(line, song, rules))
-  return out
 }
 
-/** Rule 2 for the notes of one melody, in order. */
+/** Rule 2 for the notes of one line, in order. */
 function stepping(out: Placed[], song: Song, rules: Rules) {
   const chordKey = out.map((n) => ({ key: n.key, why: n.why }))
   const open = new Set<number>()

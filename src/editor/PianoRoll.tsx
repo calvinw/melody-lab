@@ -7,7 +7,7 @@ import { endOf, get, hold, holding, live, loopOf, placed, release, ruleSong, set
 import { chordColor, LINES, NOTES, ROWS } from './colors.ts'
 import { ChordPicker } from './ChordPicker.tsx'
 import { toggleFree } from './actions.ts'
-import { move, nextId, paste, resize } from './ops.ts'
+import { lineFor, move, newLine, nextId, paste, resize } from './ops.ts'
 
 /** How many pixels back a painting mouse goes before it counts as turning round, not as a shaky hand. */
 const TURN = 16
@@ -43,7 +43,7 @@ const Grid = memo(function Grid({ width, end, step, chords, tonic, mode, lit, ro
 })
 
 /** One stroke of the Paint tool. */
-interface Stroke { painted: Set<number>; places: { start: number; len: number }[]; tick: number; row: number; /** the way it is going, and how far it has got */ dir: 1 | -1 | 0; far: number }
+interface Stroke { line: number; painted: Set<number>; places: { start: number; len: number }[]; tick: number; row: number; /** the way it is going, and how far it has got */ dir: 1 | -1 | 0; far: number }
 type Gesture =
   | { kind: 'move'; notes: Note[]; ids: Set<number>; shown: Map<number, number>; tick: number; row: number; heard: number | null; armed: boolean }
   | { kind: 'resize'; notes: Note[]; ids: Set<number>; grabbed: Note }
@@ -131,6 +131,7 @@ export function PianoRoll() {
     // turned round: the way back is a line of its own, from where the mouse turned
     if (g.dir && (g.far - tick) * g.dir > (TURN / width) * end) {
       g.painted.clear()
+      g.line = newLine(get().song.notes)
       g.dir = g.dir === 1 ? -1 : 1
       was.tick = g.far
       was.row = row
@@ -146,7 +147,7 @@ export function PianoRoll() {
       g.painted.add(start)
       const entered = back ? Math.min(was.tick, start + len) : Math.max(was.tick, start)
       const key = tick === was.tick ? row : Math.round(was.row + ((row - was.row) * (entered - was.tick)) / (tick - was.tick))
-      const now = get().song, note = { id: nextId(now.notes), start, len, key, ...mine() }
+      const now = get().song, note = { id: nextId(now.notes), start, len, key, line: g.line, ...mine() }
       const lands = applyRules([note], ruleSong(now), rules)[0].key
       if (placed().some((n) => melodyOf(n) === melody && n.key === lands && n.start < start + len && n.start + n.len > start)) continue
       const { trace } = get()
@@ -206,13 +207,14 @@ export function PianoRoll() {
       return
     }
     if (st.tool === 'paint') {
-      const g = { kind: 'paint' as const, painted: new Set<number>(), places: places(), tick: at.tick, row: at.row, dir: 0 as const, far: at.tick }
+      const g = { kind: 'paint' as const, line: newLine(st.song.notes), painted: new Set<number>(), places: places(), tick: at.tick, row: at.row, dir: 0 as const, far: at.tick }
       gesture.current = g
       set({ selected: new Set() })
       return paintAt(g, at.tick, at.row)
     }
     const start = e.altKey ? Math.round(at.tick) : floor(at.tick), id = nextId(st.song.notes)
-    const next = [...st.song.notes, { id, start, len: Math.min(st.lastLen, end - start), key: at.row, free: e.shiftKey, ...mine() }]
+    const drawn = { start, len: Math.min(st.lastLen, end - start), key: at.row, free: e.shiftKey, ...mine() }
+    const next = [...st.song.notes, { ...drawn, id, line: lineFor(st.song.notes, drawn) }]
     live(next, { selected: new Set(), ...workAt(start) })
     const key = placed().find((n) => n.id === id)!.key
     hear(key)

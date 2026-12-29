@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { applyRules, DEFAULT_RULES } from '../rules/rules.ts'
 import { BAR, PPQ, toBlocks } from '../rules/theory.ts'
 import { midiFile } from '../midi.ts'
-import { around, copy, mark, move, nudgePitch, paste, repeatAt, resize, settle, translate } from './ops.ts'
+import { around, copy, lineFor, mark, move, nudgePitch, paste, repeatAt, resize, settle, translate } from './ops.ts'
 
 const song = { tonic: 0, mode: 'major' as const, blocks: toBlocks([{ root: 0, type: '' }]) }
 const n = (id: number, start: number, len: number, key: number) => ({ id, start: start * PPQ, len: len * PPQ, key })
@@ -80,4 +80,10 @@ it('moves a whole melody, and back again, without touching the other one', () =>
   expect(octave).toEqual(go(notes, 1, true))
   expect(go(go(go(octave, -1, false), -1, false), -1, false)).toEqual(notes)
   expect(translate(notes, 1, -1, true, song, DEFAULT_RULES, BAR, 50, 91)).toBeNull()
+})
+
+it('gives a drawn note the line it carries on, or a new one on top', () => {
+  const notes = [n(0, 0, 0.5, 60), n(1, 1, 1, 64), { ...n(2, 0, 0.5, 72), line: 1 }, { ...n(3, 1, 1, 76), line: 1 }]
+  const at = (start: number, len: number, key: number) => lineFor(notes, { start: start * PPQ, len: len * PPQ, key })
+  expect([at(0.5, 0.5, 62), at(0.5, 0.5, 74), at(0, 0.5, 67), at(3.5, 0.5, 60)]).toEqual([undefined, 1, 2, undefined])
 })

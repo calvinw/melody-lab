@@ -45,7 +45,9 @@ lighter if Show root notes is on. The rest of the key is dark gray, and anything
   apart.
 - Passing and neighbor notes may stay off the chord when they are quick (up to 1/2 beat unless changed), off the beat,
   on their own, and move by step from the note before and to the note after.
-- Passing and neighbor notes are judged within each melody. When both melodies start together on the same chord note,
+- A melody can have several lines, one above the other: each paint stroke and each paste is one, and a note drawn by hand
+  joins the line it carries on. Older lines are placed first, so a new line never moves them.
+- Passing and neighbor notes are judged within each line of a melody. When both melodies start together on the same chord note,
   melody 1 keeps it and melody 2 takes the nearest other one.
 - A free note is outside the rules. Shift-click draws one; double-click or F frees a note or snaps it again.
 

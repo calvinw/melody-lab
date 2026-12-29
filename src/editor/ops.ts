@@ -2,10 +2,22 @@
 // rules decide where it sounds, so a passing note can find its place once the note after it is drawn, and switching the
 // snap off shows the melody as it was drawn. `settle` makes the snapped pitches the notes' own.
 import { applyRules, type Placed, type Rules, type Song } from '../rules/rules.ts'
-import { BAR, melodyOf, PPQ, type Melody, type Note } from '../rules/theory.ts'
+import { BAR, lineOf, melodyOf, PPQ, type Melody, type Note } from '../rules/theory.ts'
 
 type Ids = ReadonlySet<number>
 const clampKey = (k: number) => Math.min(127, Math.max(0, k))
+/** A line number no note has yet. */
+export const newLine = (notes: Note[]) => notes.reduce((m, n) => Math.max(m, lineOf(n)), 0) + 1
+/** The line a note drawn by hand belongs to: the one it carries on, of those less than a beat away and silent while it
+ *  sounds; the nearest in pitch if there are more. With none, the melody's first line, or a new one on top of it. */
+export function lineFor(notes: Note[], n: Omit<Note, 'id' | 'line'>): number | undefined {
+  const mine = notes.filter((o) => melodyOf(o) === melodyOf(n)), end = n.start + n.len
+  const busy = new Set(mine.filter((o) => o.start < end && o.start + o.len > n.start).map(lineOf))
+  const near = mine.filter((o) => !busy.has(lineOf(o)) && (o.start >= end ? o.start - end : n.start - o.start - o.len) < PPQ)
+  if (near.length) return near.reduce((a, b) => (Math.abs(b.key - n.key) < Math.abs(a.key - n.key) ? b : a)).line
+  return busy.has(0) ? newLine(notes) : undefined
+}
+
 export const nextId = (notes: Note[]) => notes.reduce((m, n) => Math.max(m, n.id), -1) + 1
 
 /** Moves notes in time and pitch. One note dragged up or down goes to the row it is dropped on; a group, or a move of
@@ -67,13 +79,14 @@ export const mark = (notes: Note[], ids: Ids, melody: Melody): Note[] =>
   notes.map((n) => ids.has(n.id) ? { ...n, melody: melody === 1 ? undefined : melody } : n)
 
 export const copy = (shown: Placed[], ids: Ids): Clip =>
-  shown.filter((n) => !ids.size || ids.has(n.id)).map(({ start, len, drawn, free, melody }) => ({ start, len, key: drawn, free, melody }))
+  shown.filter((n) => !ids.size || ids.has(n.id)).map(({ start, len, drawn, free, melody, line }) => ({ start, len, key: drawn, free, melody, line }))
 
-/** Adds copies so that the first starts at `at`; what falls past the end is left out. */
+/** Adds copies, as new lines when the melody has notes already, so that the first starts at `at`; what falls past the end is left out. */
 export function paste(notes: Note[], clip: Clip, at: number, end: number): { notes: Note[]; ids: Set<number> } {
   const first = Math.min(...clip.map((n) => n.start))
   let id = nextId(notes)
-  const added = clip.map((n) => ({ ...n, start: n.start - first + at })).filter((n) => n.start < end)
+  const from = notes.length ? newLine(notes) : 0
+  const added = clip.map((n) => ({ ...n, line: from + lineOf(n) || undefined, start: n.start - first + at })).filter((n) => n.start < end)
     .map((n) => ({ ...n, id: id++, len: Math.min(n.len, end - n.start) }))
   return { notes: [...notes, ...added], ids: new Set(added.map((n) => n.id)) }
 }

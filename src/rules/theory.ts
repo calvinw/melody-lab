@@ -9,9 +9,10 @@ export interface Chord { root: number; type: ChordType }
 export interface ChordBlock { start: number; len: number; chord: Chord }
 /** A `free` note is outside the rules: it stays exactly where it was put. */
 export type Melody = 1 | 2
-/** `melody` is left out for melody 1. */
-export interface Note { id: number; start: number; len: number; key: number; free?: boolean; melody?: Melody }
+/** `melody` is left out for melody 1. A melody can have several lines, one above the other; `line` is left out for its first. */
+export interface Note { id: number; start: number; len: number; key: number; free?: boolean; melody?: Melody; line?: number }
 export const melodyOf = (n: { melody?: Melody }): Melody => n.melody ?? 1
+export const lineOf = (n: { line?: number }) => n.line ?? 0
 
 export const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
 /** The names of a chord's notes, from its root up. */

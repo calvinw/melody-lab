@@ -1,10 +1,10 @@
 import type { Placed } from './rules.ts'
-import { chordAt, chordName, keyLabel, melodyOf, type ChordBlock } from './theory.ts'
+import { chordAt, chordName, keyLabel, lineOf, melodyOf, type ChordBlock } from './theory.ts'
 
 /** One line on why a note is where it is. */
 export function explain(n: Placed, all: Placed[], blocks: ChordBlock[]): string {
   const chord = chordAt(blocks, n.start), name = chord ? chordName(chord) : '', at = keyLabel(n.key)
-  const line = all.filter((o) => melodyOf(o) === melodyOf(n)), i = line.findIndex((o) => o.id === n.id), before = line[i - 1], after = line[i + 1]
+  const line = all.filter((o) => melodyOf(o) === melodyOf(n) && lineOf(o) === lineOf(n)), i = line.findIndex((o) => o.id === n.id), before = line[i - 1], after = line[i + 1]
   switch (n.why) {
     case 'chord': return `${at} is in the ${name} chord.`
     case 'snapped': return `${at} is the nearest note of ${name}.`

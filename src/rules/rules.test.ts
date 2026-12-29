@@ -82,3 +82,20 @@ it('fills every bar with a painted rhythm, two bars in turn', () => {
       expect(bar(0)).not.toBe(bar(1))
     }
 })
+
+it('never moves a line that is there when another is laid over it', () => {
+  let seed = 3
+  const rand = () => (seed = (seed * 48271) % 2147483647) / 2147483647
+  for (const mode of ['major', 'minor'] as Mode[])
+    for (const p of PROGRESSIONS[mode])
+      for (let i = 0; i < 20; i++) {
+        const song = { tonic: i % 12, mode, blocks: toBlocks(buildChords(p, i % 12, 4)) }
+        let notes: Parameters<typeof applyRules>[0] = [], before = new Map<number, number>()
+        for (let line = 0; line < 4; line++) {
+          notes = [...notes, ...randomMelody(song, 0, 4, (['calm', 'medium', 'busy'] as Feel[])[line % 3], rand).map((n, k) => ({ ...n, id: line * 100 + k, line }))]
+          const now = new Map(applyRules(notes, song, DEFAULT_RULES).map((n) => [n.id, n.key]))
+          for (const [id, key] of before) expect(now.get(id)).toBe(key)
+          before = now
+        }
+      }
+})
