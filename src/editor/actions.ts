@@ -145,7 +145,7 @@ export function loopSelection() {
 export function chooseTool(tool: Tool) {
   // the tap that picks Live is also what lets a phone make sound
   if (tool === 'live') wake()
-  set({ tool, message: tool === 'live' ? 'Play along: nothing you play here is added to the melody.' : '' })
+  set({ tool, message: tool === 'live' ? 'The song goes to the bar you touch. Nothing you play is added to the melody.' : '' })
 }
 export const clearLoop = () => { if (get().loop) set({ loop: null, message: '' }) }
 /** The bars a random melody would fill: the ones being looped, or all of them. */

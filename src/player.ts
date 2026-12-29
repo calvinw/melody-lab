@@ -71,18 +71,50 @@ export function preview(key: number, melody: Melody = get().melody) {
   playNote(c, get().sounds[melody], key, c.currentTime + 0.005, 0.4, out, loud(melody))
 }
 let held: GainNode | null = null
+/** The bar being played live: the song stays in it. While the song is stopped, `under` is its chord, sounding on its own. */
+let liveBar: number | null = null, under: { bar: number; out: GainNode; end: number } | null = null
+function endUnder(fade: number) {
+  const was = under
+  under = null
+  if (!was || !ac) return
+  clearTimeout(was.end)
+  was.out.gain.setTargetAtTime(0, ac.currentTime, fade)
+  setTimeout(() => was.out.disconnect(), fade * 8000)
+}
+/** Takes the song to a bar, or sounds the bar's chord if the song is stopped. */
+function goLive(bar: number) {
+  liveBar = bar
+  const { song, chordSound, on } = get(), block = toBlocks(song.chords).filter((b) => b.start === bar * BAR)
+  if (run || !on.chords || !block.length) return endUnder(0.05)
+  if (under?.bar === bar) return clearTimeout(under.end)
+  endUnder(0.05)
+  const c = context(), out = c.createGain()
+  out.gain.value = loud('chords')
+  out.connect(speakers!)
+  under = { bar, out, end: 0 }
+  const to = chordSound === 'pad' ? softener(c, out) : out
+  // the voicing it has in the song, held
+  for (const h of chordHits(toBlocks(song.chords), { ...song, rhythm: 'held' })) if (Math.floor(h.start / BAR) === bar) playChordNote(h.key, chordSound, c.currentTime + 0.003, 30, to)
+}
 /** Ends the note played live: at once for the next one, gently when the finger lifts. */
-export function endLive(fade = 0.12) {
+export function endLive() {
+  liveBar = null
+  // the chord waits a little, for the next note in the same bar
+  if (under) under.end = window.setTimeout(() => endUnder(0.3), 900)
+  letGo(0.12)
+}
+function letGo(fade: number) {
   const out = held
   held = null
   if (!out || !ac) return
   out.gain.setTargetAtTime(0, ac.currentTime, fade)
   setTimeout(() => out.disconnect(), fade * 8000)
 }
-/** A note played by hand, over the song if it is playing: it sounds until the next one or `endLive`. */
-export function playLive(key: number) {
+/** A note played by hand in a bar, with the bar's chord: it sounds until the next one or `endLive`. */
+export function playLive(key: number, bar: number) {
+  goLive(bar)
   const { melody, sounds } = get(), c = context(), out = c.createGain()
-  endLive(0.02)
+  letGo(0.02)
   held = out
   out.connect(speakers!)
   playNote(c, sounds[melody], key, c.currentTime + 0.003, 8, out, loud(melody))
@@ -109,6 +141,7 @@ export function toggle() {
   }
   const tracks = { 1: track(1), 2: track(2), chords: track('chords') }, pad = softener(c, tracks.chords)
   out.connect(speakers!)
+  endUnder(0.05)
   run = { out, tracks, pad, timer: window.setInterval(tick, 25), pos: loopOf()[0], time: c.currentTime + 0.08, chord: '?', voice: null, heard: [] }
   set({ playing: true })
   tick()
@@ -118,7 +151,7 @@ function tick() {
   const s = get(), hits = s.on.chords ? chordHits(toBlocks(s.song.chords), s.song) : [], notes = placed(s).filter((n) => s.on[melodyOf(n)]), perTick = 60 / s.bpm / PPQ
   for (const t of TRACKS) run.tracks[t].gain.setTargetAtTime(loud(t), ac.currentTime, 0.015)
   while (run.time < ac.currentTime + AHEAD) {
-    const loop = loopOf(s), last = loop[1]
+    const loop = liveBar === null ? loopOf(s) : [liveBar * BAR, (liveBar + 1) * BAR], last = loop[1]
     let fresh = run.pos % BAR === 0
     if (run.pos >= last || run.pos < loop[0]) {
       // round again; when the loop has moved, keep the place in the bar so the pulse carries on
