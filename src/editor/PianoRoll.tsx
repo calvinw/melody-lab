@@ -228,7 +228,8 @@ export function PianoRoll() {
     const drawn = { start, len: Math.min(st.lastLen, end - start), key: at.row, free: e.shiftKey, ...mine() }
     const next = [...st.song.notes, { ...drawn, id, line: lineFor(st.song.notes, drawn) }]
     live(next, { selected: new Set(), ...workAt(start) })
-    const key = placed().find((n) => n.id === id)!.key
+    const { key, drawn: row } = placed().find((n) => n.id === id)!
+    if (key !== row) set({ trace: new Set([id]) })
     hear(key)
     gesture.current = { kind: 'move', notes: next, ids: new Set([id]), shown: new Map([[id, at.row]]), tick: start, row: at.row, heard: key, armed: true }
   }
@@ -262,7 +263,11 @@ export function PianoRoll() {
       if (!e.shiftKey) g.armed = true
       const moved = move(g.notes, g.shown, g.ids, ticks, at.row - g.row, end)
       const next = e.shiftKey && g.armed ? moved.map((n) => (g.ids.has(n.id) && !n.free ? { ...n, key: at.row === g.row ? g.shown.get(n.id)! : n.key, free: true } : n)) : moved
-      live(next, workAt(next.find((n) => g.ids.has(n.id))!.start))
+      // an outline under the mouse for each note that has just been moved and snaps somewhere else
+      const spots = new Map(st.song.notes.map((n) => [n.id, `${n.start}:${n.key}`]))
+      live(next, { trace: st.trace, ...workAt(next.find((n) => g.ids.has(n.id))!.start) })
+      const fresh = placed().filter((n) => g.ids.has(n.id) && n.key !== n.drawn && spots.get(n.id) !== `${n.start}:${n.drawn}`)
+      if (fresh.length) set({ trace: new Set([...st.trace, ...fresh.map((n) => n.id)]) })
       const now = placed().find((n) => g.ids.has(n.id))
       if (now && now.key !== g.heard) { g.heard = now.key; hear(now.key, melodyOf(now)) }
     } else {
@@ -386,7 +391,7 @@ export function PianoRoll() {
                     const at = { x: x(n.start) + 1.5, y: yOf(n.drawn) + 1.5, width: Math.max(4, x(n.len) - 3), height: ROW - 3, rx: 3, fill: 'none' }
                     // black under white dashes, to show on any row
                     // each fades on its own, so a stroke leaves a trail
-                    return <g key={`${n.id}:${n.drawn}`} className="ghosts" data-trace={n.drawn} onAnimationEnd={() => set({ trace: new Set([...get().trace].filter((i) => i !== n.id)) })}><rect {...at} stroke="#000" strokeWidth={1.5} /><rect {...at} stroke="#fff" strokeDasharray="4 3" /></g>
+                    return <g key={`${n.id}:${n.start}:${n.drawn}`} className="ghosts" data-trace={n.drawn} onAnimationEnd={() => set({ trace: new Set([...get().trace].filter((i) => i !== n.id)) })}><rect {...at} stroke="#000" strokeWidth={1.5} /><rect {...at} stroke="#fff" strokeDasharray="4 3" /></g>
                   })}
                 </g>
               )}

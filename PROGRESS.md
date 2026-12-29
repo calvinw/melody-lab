@@ -61,7 +61,7 @@ has something to do.
 - **The snap is a view of the melody as drawn.** Until 2026-12-29 switching it off made the snapped notes permanent, which
   was simpler. Painting, copying and changing chords made the original worth keeping:
   - Every note keeps the pitch it was drawn at. Off shows those, to edit or copy; on fits them to the chords again.
-  - Fading outlines show what moved, either way, and also for notes that are painted, pasted or random.
+  - Fading outlines show what moved, either way, and also for notes that are drawn, dragged, painted, pasted or random.
   - Copies carry the drawn pitches, and a random melody leaves the other notes' originals alone.
   - Keep snapped notes makes the snapped version the original. Freeing a note also fixes it where it sounds.
 - **No outline under the mouse before drawing,** and no lasting display of where notes came from.
