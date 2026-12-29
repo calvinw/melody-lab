@@ -24,10 +24,10 @@ loop, drag either end to change it, or click a bar to loop it.
 **Editing:** draw, paint, select and delete tools; move, lengthen, move a whole melody up or down (its drawn shape shifts, then the rules fit it again), with ghosts of the old places that fade out, copy, paste, repeat, octave and pitch steps, undo and
 redo. Keys follow LYNX SHARE and FL Studio (the Shortcuts button lists them). Work is kept in the browser.
 
-**Paint rhythm:** the Paint tool lays down notes as long as the last one, or a calm, medium or busy rhythm at the heights
-the mouse draws, new with each stroke. It goes on top of what is there.
-Turning round during a stroke starts another line on top. The Paint tool always paints, even
-from on top of a note; Draw and Select move notes.
+**Painting:** the Paint tool works like a brush. Every box the mouse goes through gets a note, up and down as well as along,
+unless a note of that melody was drawn there or already sounds where the new one would land. Notes that snap leave a fading
+outline. Paint rhythm sets how wide the boxes are: as long as the last note, or a calm, medium or busy rhythm, new with
+each stroke. The Paint tool always paints, even from on top of a note; Draw and Select move notes.
 
 **Two melodies:** keys or buttons 1 and 2 choose which melody new notes go to, and move selected notes to it. Each has its
 own color, its own MIDI track, and its own instrument: electric piano, flute, clarinet, guitar, soft
@@ -45,7 +45,7 @@ lighter if Show root notes is on. The rest of the key is dark gray, and anything
   apart.
 - Passing and neighbor notes may stay off the chord when they are quick (up to 1/2 beat unless changed), off the beat,
   on their own, and move by step from the note before and to the note after.
-- A melody can have several lines, one above the other: each paint stroke and each paste is one, and a note drawn by hand
+- A melody can have several lines, one above the other: each paint stroke and each paste starts one or more, and a note drawn by hand
   joins the line it carries on. Older lines are placed first, so a new line never moves them.
 - Passing and neighbor notes are judged within each line of a melody. When both melodies start together on the same chord note,
   melody 1 keeps it and melody 2 takes the nearest other one.

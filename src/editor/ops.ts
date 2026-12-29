@@ -8,15 +8,17 @@ type Ids = ReadonlySet<number>
 const clampKey = (k: number) => Math.min(127, Math.max(0, k))
 /** A line number no note has yet. */
 export const newLine = (notes: Note[]) => notes.reduce((m, n) => Math.max(m, lineOf(n)), 0) + 1
-/** The line a note drawn by hand belongs to: the one it carries on, of those less than a beat away and silent while it
- *  sounds; the nearest in pitch if there are more. With none, the melody's first line, or a new one on top of it. */
-export function lineFor(notes: Note[], n: Omit<Note, 'id' | 'line'>): number | undefined {
-  const mine = notes.filter((o) => melodyOf(o) === melodyOf(n)), end = n.start + n.len
-  const busy = new Set(mine.filter((o) => o.start < end && o.start + o.len > n.start).map(lineOf))
+/** The line a new note carries on: of those less than a beat away and silent while it sounds, the nearest in pitch. */
+export function carriedOn(notes: Note[], n: Omit<Note, 'id' | 'line'>): number | null {
+  const mine = notes.filter((o) => melodyOf(o) === melodyOf(n)), end = n.start + n.len, busy = busyAt(notes, n)
   const near = mine.filter((o) => !busy.has(lineOf(o)) && (o.start >= end ? o.start - end : n.start - o.start - o.len) < PPQ)
-  if (near.length) return near.reduce((a, b) => (Math.abs(b.key - n.key) < Math.abs(a.key - n.key) ? b : a)).line
-  return busy.has(0) ? newLine(notes) : undefined
+  return near.length ? lineOf(near.reduce((a, b) => (Math.abs(b.key - n.key) < Math.abs(a.key - n.key) ? b : a))) : null
 }
+const busyAt = (notes: Note[], n: Omit<Note, 'id' | 'line'>) =>
+  new Set(notes.filter((o) => melodyOf(o) === melodyOf(n) && o.start < n.start + n.len && o.start + o.len > n.start).map(lineOf))
+/** The line for a note drawn by hand: the one it carries on, or else the melody's first, or a new one on top of it. */
+export const lineFor = (notes: Note[], n: Omit<Note, 'id' | 'line'>): number | undefined =>
+  (carriedOn(notes, n) ?? (busyAt(notes, n).has(0) ? newLine(notes) : 0)) || undefined
 
 export const nextId = (notes: Note[]) => notes.reduce((m, n) => Math.max(m, n.id), -1) + 1
 
