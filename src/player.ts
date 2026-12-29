@@ -2,14 +2,14 @@
 import { limiter, playNote, type ChordSound } from './instruments.ts'
 import { chordHits } from './rules/comping.ts'
 import { BAR, melodyOf, PPQ, toBlocks, type Melody } from './rules/theory.ts'
-import { endOf, get, loopOf, placed, set, type Track } from './store.ts'
+import { get, loopOf, placed, set, type Track } from './store.ts'
 
 const SLICE = PPQ / 8, AHEAD = 0.12, CHORD_LEVEL = 0.27, CHORD_BOOST = 2.4, PAD_TONE = 1600
 let ac: AudioContext | null = null, speakers: AudioNode | null = null
 /** What a knob does to the sound: gentler at the bottom than a straight line. */
 const loud = (track: Track) => get().volume[track] ** 1.5 * (track === 'chords' ? CHORD_BOOST : 1)
 const TRACKS: Track[] = [1, 2, 'chords']
-let run: { out: GainNode; tracks: Record<Track, GainNode>; pad: BiquadFilterNode; timer: number; pos: number; time: number; chord: string; voice: GainNode | null; heard: [number, number, number][]; end: number } | null = null
+let run: { out: GainNode; tracks: Record<Track, GainNode>; pad: BiquadFilterNode; timer: number; pos: number; time: number; chord: string; voice: GainNode | null; heard: [number, number, number][] } | null = null
 
 function context() {
   if (!ac) {
@@ -92,7 +92,7 @@ export function toggle() {
   }
   const tracks = { 1: track(1), 2: track(2), chords: track('chords') }, pad = softener(c, tracks.chords)
   out.connect(speakers!)
-  run = { out, tracks, pad, timer: window.setInterval(tick, 25), pos: loopOf()?.[0] ?? 0, time: c.currentTime + 0.08, chord: '?', voice: null, heard: [], end: 0 }
+  run = { out, tracks, pad, timer: window.setInterval(tick, 25), pos: loopOf()[0], time: c.currentTime + 0.08, chord: '?', voice: null, heard: [] }
   set({ playing: true })
   tick()
 }
@@ -100,17 +100,14 @@ function tick() {
   if (!run || !ac) return
   const s = get(), hits = s.on.chords ? chordHits(toBlocks(s.song.chords), s.song) : [], notes = placed(s).filter((n) => s.on[melodyOf(n)]), perTick = 60 / s.bpm / PPQ
   for (const t of TRACKS) run.tracks[t].gain.setTargetAtTime(loud(t), ac.currentTime, 0.015)
-  while (!run.end && run.time < ac.currentTime + AHEAD) {
-    const loop = loopOf(s), last = loop ? loop[1] : endOf(s.song)
+  while (run.time < ac.currentTime + AHEAD) {
+    const loop = loopOf(s), last = loop[1]
     let fresh = run.pos % BAR === 0
-    if (loop && (run.pos >= last || run.pos < loop[0])) {
+    if (run.pos >= last || run.pos < loop[0]) {
       // round again; when the loop has moved, keep the place in the bar so the pulse carries on
       const to = run.pos === last ? loop[0] : loop[0] + ((((run.pos - loop[0]) % BAR) + BAR) % BAR)
       run.pos = to < last ? to : loop[0]
       fresh = true
-    } else if (run.pos >= last) {
-      run.end = run.time
-      break
     }
     const next = Math.min(run.pos + SLICE, last), bar = Math.floor(run.pos / BAR), mine = hits.filter((h) => Math.floor(h.start / BAR) === bar)
     const name = mine.length ? `${mine.map((h) => `${h.start}:${h.key}`).join()} ${s.chordSound}` : ''
@@ -135,7 +132,6 @@ function tick() {
     run.time += (next - run.pos) * perTick
     run.pos = next
   }
-  if (run.end && ac.currentTime >= run.end) stop()
 }
 /** Where the sound is now, in ticks, or null when stopped. */
 export function position(): number | null {

@@ -6,7 +6,7 @@ import type { Placed } from '../rules/rules.ts'
 import type { ChordStyle } from '../rules/comping.ts'
 import { randomMelody } from '../rules/generate.ts'
 import { BAR, buildChords, LOW, melodyOf, NAMES, PROGRESSIONS, seventh, TOP, triad, type Chord, type Melody, type Mode, type Progression } from '../rules/theory.ts'
-import { edit, endOf, get, holding, inside, loopOf, placed, ruleSong, set, workAt, type SongState, type Track } from '../store.ts'
+import { edit, endOf, get, holding, inside, loopOf, placed, ruleSong, set, type SongState, type Track } from '../store.ts'
 import { around, copy, mark, setFree, settle, move, nextId, nudgePitch, paste, quantize, repeatAt, translate, type Clip } from './ops.ts'
 
 let clipboard: Clip = []
@@ -36,14 +36,14 @@ export function cutNotes() {
 function add(clip: Clip, at: number, full: string) {
   const { song } = get(), out = paste(song.notes, clip, at, endOf(song))
   if (!out.ids.size) return say(full)
-  edit({ notes: out.notes }, { selected: out.ids, ...workAt(at) })
+  edit({ notes: out.notes }, { selected: out.ids })
   traceSnapped(out.ids)
   if (out.ids.size < clip.length) say(`${count(clip.length - out.ids.size)} fell past the last bar and were left out.`)
 }
 /** At the start of a stretch picked on the ruler; otherwise in the bar after the notes that were copied. */
 export function pasteNotes() {
   if (!clipboard.length) return say('Copy some notes first.')
-  const s = get(), picked = s.loopMode === 'range' ? loopOf(s) : null
+  const s = get(), picked = s.loop && loopOf(s)
   add(clipboard, picked ? picked[0] : repeatAt(clipboard), 'No room after the last bar. Click a bar number to choose where to paste.')
 }
 export function repeat() {
@@ -140,11 +140,12 @@ export function quantizeStarts() {
 }
 export function loopSelection() {
   const clip = copy(placed(), get().selected)
-  if (clip.length) set({ loopMode: 'range', range: around(clip) })
+  if (clip.length) set({ loop: around(clip) })
 }
+export const clearLoop = () => { if (get().loop) set({ loop: null, message: '' }) }
 /** The bars a random melody would fill: the ones being looped, or all of them. */
 export function randomBars(): [number, number] {
-  const s = get(), loop = loopOf(s) ?? [0, endOf(s.song)]
+  const s = get(), loop = loopOf(s)
   return [Math.floor(loop[0] / BAR), Math.ceil(loop[1] / BAR)]
 }
 /** Any notes of the key, for the current melody; the other one stays. With the snap on they land snapped, with outlines where they were. */
@@ -192,12 +193,12 @@ export function setBars(bars: 4 | 8) {
   const ids = new Set(song.notes.filter((n) => n.start < bars * BAR).map((n) => n.id))
   edit(
     { bars, chords: bars === 8 ? [...song.chords, ...song.chords] : song.chords.slice(0, 4), progression: bars === 4 && long ? 'custom' : song.progression },
-    { selected: new Set([...get().selected].filter((i) => ids.has(i))), ...(get().loopMode === 'range' ? { loopMode: 'all' as const } : {}) },
+    { selected: new Set([...get().selected].filter((i) => ids.has(i))), loop: null },
   )
 }
 export function setChord(bar: number, chord: Chord | null) {
   const { song } = get()
-  edit({ chords: song.chords.map((c, i) => (i === bar ? chord : c)), progression: 'custom' }, workAt(bar * BAR))
+  edit({ chords: song.chords.map((c, i) => (i === bar ? chord : c)), progression: 'custom' })
 }
 export function download() {
   const s = get(), notes = placed(s)

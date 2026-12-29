@@ -40,6 +40,7 @@ export function useKeys() {
         p: () => set({ tool: 'draw' }), b: () => set({ tool: 'paint' }), d: () => set({ tool: 'erase' }), e: () => set({ tool: 'select' }),
         f: () => act.toggleFree(), 1: () => act.chooseMelody(1), 2: () => act.chooseMelody(2),
         s: () => set({ sideHidden: !get().sideHidden }),
+        Escape: act.clearLoop,
         PageUp: () => view.zoom(1.25), PageDown: () => view.zoom(1 / 1.25),
         Delete: act.removeNotes, Backspace: act.removeNotes,
       }

@@ -1,13 +1,14 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointer, type ReactNode } from 'react'
+import { X } from 'lucide-react'
 import { hear, position, preview, wake } from '../player.ts'
 import { chordHits, type Hit } from '../rules/comping.ts'
 import { paintRhythm } from '../rules/generate.ts'
 import { applyRules } from '../rules/rules.ts'
 import { BAR, chordNotes, inChord, keyLabel, LOW, melodyOf, noteName, pc, PPQ, scaleOver, TOP, toBlocks, type Chord, type Melody, type Mode, type Note } from '../rules/theory.ts'
-import { endOf, get, hold, holding, live, loopOf, placed, release, ruleSong, set, useStore, workAt, type State } from '../store.ts'
+import { endOf, get, hold, holding, live, loopOf, placed, release, ruleSong, set, useStore, type State } from '../store.ts'
 import { chordColor, LINES, NOTES, ROWS } from './colors.ts'
 import { ChordPicker } from './ChordPicker.tsx'
-import { toggleFree } from './actions.ts'
+import { clearLoop, toggleFree } from './actions.ts'
 import { Overview } from './Overview.tsx'
 import { Fingers, HOLD, type Does } from './fingers.ts'
 import { SMALL, useSmall } from './useMedia.ts'
@@ -258,7 +259,7 @@ export function PianoRoll() {
   /** Adds a painted note, with an outline if it snaps, and plays it unless it was `sounded` already. */
   const lay = (note: Note, rest: Note[], sounded?: number) => {
     const { trace } = get()
-    live([...rest, note], { trace, ...workAt(note.start) })
+    live([...rest, note], { trace })
     const n = placed().find((o) => o.id === note.id)
     if (!n) return
     if (n.key !== n.drawn) set({ trace: new Set([...trace, n.id]) })
@@ -322,7 +323,7 @@ export function PianoRoll() {
     const start = e.altKey ? Math.round(at.tick) : floor(at.tick), id = nextId(st.song.notes)
     const drawn = { start, len: Math.min(st.lastLen, end - start), key: at.row, free: e.shiftKey, ...mine() }
     const next = [...st.song.notes, { ...drawn, id, line: lineFor(st.song.notes, drawn) }]
-    live(next, { selected: new Set(), ...workAt(start) })
+    live(next, { selected: new Set() })
     const { key, drawn: row } = placed().find((n) => n.id === id)!
     if (key !== row) set({ trace: new Set([id]) })
     sound(key)
@@ -351,7 +352,7 @@ export function PianoRoll() {
       const to = (at.px / width) * end, step = e.altKey ? 1 : st.step
       const by = Math.round(to / step) * step - (g.grabbed.start + g.grabbed.len)
       const next = resize(g.notes, g.ids, by, e.altKey ? PPQ / 16 : st.step, end)
-      live(next, { lastLen: next.find((n) => n.id === g.grabbed.id)!.len, ...workAt(g.grabbed.start) })
+      live(next, { lastLen: next.find((n) => n.id === g.grabbed.id)!.len })
     } else if (g.kind === 'move') {
       const raw = (at.px / width) * end - g.tick, step = e.altKey ? 1 : st.step
       const ticks = g.heard !== null && Math.abs(raw) < st.step / 2 ? 0 : Math.round(raw / step) * step
@@ -361,7 +362,7 @@ export function PianoRoll() {
       const next = e.shiftKey && g.armed ? moved.map((n) => (g.ids.has(n.id) && !n.free ? { ...n, key: at.row === g.row ? g.shown.get(n.id)! : n.key, free: true } : n)) : moved
       // an outline under the mouse for each note that has just been moved and snaps somewhere else
       const spots = new Map(st.song.notes.map((n) => [n.id, `${n.start}:${n.key}`]))
-      live(next, { trace: st.trace, ...workAt(next.find((n) => g.ids.has(n.id))!.start) })
+      live(next, { trace: st.trace })
       const fresh = placed().filter((n) => g.ids.has(n.id) && n.key !== n.drawn && spots.get(n.id) !== `${n.start}:${n.drawn}`)
       if (fresh.length) set({ trace: new Set([...st.trace, ...fresh.map((n) => n.id)]) })
       const now = placed().find((n) => g.ids.has(n.id))
@@ -439,11 +440,11 @@ export function PianoRoll() {
     },
   }
 
-  const part = loop && (loop[0] > 0 || loop[1] < end) ? loop : null
+  const part = s.loop && loop
 
-  // the bar numbers: drag across them for a new loop, drag either end to change it, click a bar to loop it (again for
-  // the whole song). Nothing changes until the mouse moves or lets go.
-  const sweep = useRef<{ x: number; anchor: number; edge: boolean; moved: boolean; was: Pick<State, 'loopMode' | 'range'> } | null>(null)
+  // the bar numbers: drag across them for a new loop, drag either end to change it, click a bar to loop it. A click
+  // on the loop itself takes it away. Nothing changes until the mouse moves or lets go.
+  const sweep = useRef<{ x: number; anchor: number; edge: boolean; moved: boolean; was: State['loop'] } | null>(null)
   const along = (e: RPointer<HTMLDivElement>) => e.clientX - e.currentTarget.getBoundingClientRect().left
   const beatAt = (px: number) => Math.max(0, Math.min(end, Math.round(((px / width) * end) / PPQ) * PPQ))
   /** The loop's end under the mouse: 0 for the left one, 1 for the right one. */
@@ -456,8 +457,8 @@ export function PianoRoll() {
     onPointerDown(e: RPointer<HTMLDivElement>) {
       if (e.button !== 0) return
       e.currentTarget.setPointerCapture(e.pointerId)
-      const px = along(e), edge = edgeAt(px), { loopMode, range } = get()
-      sweep.current = { x: px, anchor: edge === null ? beatAt(px) : part![1 - edge], edge: edge !== null, moved: false, was: { loopMode, range } }
+      const px = along(e), edge = edgeAt(px)
+      sweep.current = { x: px, anchor: edge === null ? beatAt(px) : part![1 - edge], edge: edge !== null, moved: false, was: get().loop }
     },
     onPointerMove(e: RPointer<HTMLDivElement>) {
       const w = sweep.current, px = along(e)
@@ -471,18 +472,18 @@ export function PianoRoll() {
       let to = beatAt(px)
       // never shorter than a beat
       if (to === w.anchor) to += (px < x(w.anchor) && to > 0) || to === end ? -PPQ : PPQ
-      set({ loopMode: 'range', range: [Math.min(w.anchor, to), Math.max(w.anchor, to)], message: '' })
+      set({ loop: [Math.min(w.anchor, to), Math.max(w.anchor, to)], message: '' })
     },
     onPointerUp() {
       const w = sweep.current
       sweep.current = null
-      if (!w || w.moved || w.edge) return
-      const bar = Math.min(song.bars - 1, Math.floor(((w.x / width) * end) / BAR)) * BAR
-      const same = w.was.loopMode === 'range' && w.was.range[0] === bar && w.was.range[1] === bar + BAR
-      set({ ...(same ? { loopMode: 'all' } : { loopMode: 'range', range: [bar, bar + BAR] }), message: '' })
+      if (!w || w.moved) return
+      const tick = (w.x / width) * end, bar = clamp(Math.floor(tick / BAR), 0, song.bars - 1) * BAR
+      if (w.edge || (part && tick >= part[0] && tick < part[1])) clearLoop()
+      else set({ loop: [bar, bar + BAR], message: '' })
     },
     onPointerCancel() {
-      if (sweep.current) set(sweep.current.was)
+      if (sweep.current) set({ loop: sweep.current.was })
       sweep.current = null
     },
   }
@@ -498,8 +499,13 @@ export function PianoRoll() {
             <div className="relative" style={{ height: LANE }}>
               {song.chords.map((c, i) => <ChordPicker key={i} bar={i} chord={c} left={x(i * BAR)} width={x(BAR)} />)}
             </div>
-            <div {...ruler} className="relative cursor-pointer touch-none border-b border-[#0e1519] bg-[#1d282f]" style={{ height: RULER }} data-testid="ruler" title="Drag to loop a stretch, drag its ends to change it, or click a bar">
-              {part && <div data-testid="stretch" className="absolute inset-y-0 rounded-sm border-x-6 border-foreground bg-foreground/20" style={{ left: x(part[0]), width: x(part[1] - part[0]) }} />}
+            <div {...ruler} className="relative cursor-pointer touch-none border-b border-[#0e1519] bg-[#1d282f]" style={{ height: RULER }} data-testid="ruler" title={part ? 'Click the loop to remove it (Esc), or drag its ends to change it' : 'Drag to loop a stretch, or click a bar'}>
+              {part && <div data-testid="stretch" className="absolute inset-y-0 rounded-sm border-x-6 border-foreground bg-foreground/20" style={{ left: x(part[0]), width: x(part[1] - part[0]) }}>
+                {x(part[1] - part[0]) > 40 && (
+                  <button type="button" aria-label="Remove loop" onPointerDown={(e) => e.stopPropagation()} onClick={clearLoop}
+                    className="absolute inset-y-0 right-0 z-10 grid w-7 cursor-pointer place-items-center text-foreground hover:bg-foreground/25 [&_svg]:size-3.5"><X strokeWidth={3} /></button>
+                )}
+              </div>}
               {song.chords.map((_, i) => <span key={i} className="pointer-events-none absolute top-1 pl-2.5 text-xs text-[#c3c7d0]" style={{ left: x(i * BAR) }}>Bar {i + 1}</span>)}
             </div>
           </div>

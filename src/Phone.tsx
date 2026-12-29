@@ -128,7 +128,7 @@ function MelodyPanel() {
       </div>
       <ul className="grid gap-1 text-sm text-muted-foreground">
         <li>One finger uses the tool.</li><li>Two fingers move around; spread them to zoom.</li>
-        <li>Hold a note to select it, then copy, repeat or delete it.</li><li>Tap a bar number to loop that bar.</li>
+        <li>Hold a note to select it, then copy, repeat or delete it.</li><li>Tap a bar number to loop that bar; tap the loop to remove it.</li>
       </ul>
     </>
   )

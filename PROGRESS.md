@@ -19,8 +19,8 @@ arpeggio going up, or up and down. Bass note adds the root low down, held for th
 chords from the root, the 3rd or the 5th, or Smooth, where each stays as close as it can to the one before. It changes the
 sound, the bright blocks and the MIDI file, not where notes snap.
 
-**Looping:** all bars, the bar being edited, a stretch picked on the ruler, or off. Drag across the bar numbers for a new
-loop, drag either end to change it, or click a bar to loop it.
+**Looping:** the whole song, unless a stretch is marked. Drag across the bar numbers to mark one, drag either end to change
+it, or click a bar to loop it. Clicking the loop, its x or Esc removes it.
 
 **Editing:** draw, paint, select and delete tools; move, lengthen, move a whole melody up or down (its drawn shape shifts, then the rules fit it again), with ghosts of the old places that fade out, copy, paste, repeat, octave and pitch steps, undo and
 redo. Keys follow LYNX SHARE and FL Studio (the Shortcuts button lists them). Work is kept in the browser.

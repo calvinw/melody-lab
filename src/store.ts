@@ -11,7 +11,6 @@ export interface SongState extends ChordStyle { tonic: number; mode: Mode; progr
 export type Tool = 'draw' | 'paint' | 'erase' | 'select'
 export type Tab = 'settings' | 'chords'
 export type Track = Melody | 'chords'
-export type LoopMode = 'all' | 'follow' | 'range' | 'off'
 export interface State {
   song: SongState
   rules: Rules
@@ -42,8 +41,8 @@ export interface State {
   side: number
   /** the sidebar is put away */
   sideHidden: boolean
-  loopMode: LoopMode
-  range: [number, number]
+  /** the stretch marked on the bar numbers, in ticks; null loops the whole song */
+  loop: [number, number] | null
   tool: Tool
   lastLen: number
   selected: ReadonlySet<number>
@@ -79,7 +78,7 @@ const saved = (): Partial<State> => {
 const phone = window.matchMedia(SMALL).matches
 let state: State = {
   song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', paint: 'last', single: phone, melody: 1, showRoots: false, showPlayed: true, hearEdits: true, tab: 'settings', sideHidden: false, volume: VOLUME, sounds: { 1: 'epiano', 2: 'flute' }, chordSound: 'pad', side: SIDE,
-  loopMode: 'all', range: [0, BAR], tool: phone ? 'paint' : 'draw', lastLen: PPQ, ...saved(),
+  loop: null, tool: phone ? 'paint' : 'draw', lastLen: PPQ, ...saved(),
   on: { 1: true, 2: true, chords: true }, selected: new Set(), playing: false, trace: NONE, message: phone ? 'One finger paints. Two fingers move around and zoom.' : '', reveal: null, ghosts: [],
 }
 /** Undo brings back the snap switch too, so undoing goes back to what was on the screen. */
@@ -152,15 +151,8 @@ export function placed(s: State = state): Placed[] {
     memo = { song: s.song, rules: s.rules, out: applyRules(inside(s.song), ruleSong(s.song), s.rules) }
   return memo.out
 }
-export function loopOf(s: State = state): [number, number] | null {
+/** What plays round and round: the stretch marked on the bar numbers, or else the whole song. */
+export function loopOf(s: State = state): [number, number] {
   const end = endOf(s.song)
-  if (s.loopMode === 'off') return null
-  if (s.loopMode === 'all' || s.range[0] >= end) return [0, end]
-  return [s.range[0], Math.min(s.range[1], end)]
-}
-/** With "Bar I'm editing", the loop goes where the work is. */
-export function workAt(tick: number): Partial<State> {
-  if (state.loopMode !== 'follow') return {}
-  const bar = Math.floor(tick / BAR) * BAR
-  return { range: [bar, bar + BAR] }
+  return s.loop && s.loop[0] < end ? [s.loop[0], Math.min(s.loop[1], end)] : [0, end]
 }

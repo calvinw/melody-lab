@@ -39,13 +39,12 @@ const KEYS: [string, string][] = [
   [`${cmd} wheel, or pinch`, 'Zoom in or out (PageUp, PageDown)'], [`${cmd} ${alt}wheel`, 'Taller or shorter rows'], ['Shift 1  2  4', 'Show one bar, four bars, or all of them'],
   ['Strip above the piano roll', 'Drag the box to scroll, its ends to zoom; double-click to show everything'],
   ['S', 'Hide or show the sidebar'],
-  ['Drag across the bar numbers', 'Loop that stretch; drag either end to change it'], ['Click a bar number', 'Loop that bar; click again for the whole song'],
+  ['Drag across the bar numbers', 'Loop that stretch; drag either end to change it'], ['Click a bar number', 'Loop that bar'], ['Click the loop, or Esc', 'Remove it, to loop the whole song again'],
   [`${cmd} Enter`, 'Loop around the selected notes'], ['Space', 'Play or stop'], [`${cmd}Z  ${cmd}Shift Z`, 'Undo, redo'], ['1  2', 'Draw in melody 1 or 2; selected notes move to it'], ['P  B  E  D', 'Draw, Paint, Select, Delete tools'],
 ]
 
 const span = (s: State) => {
   const l = loopOf(s)
-  if (!l) return 'Plays once'
   if (l[0] === 0 && l[1] === endOf(s.song)) return `Looping all ${s.song.bars} bars`
   if (l[0] % BAR === 0 && l[1] % BAR === 0) return l[1] - l[0] === BAR ? `Looping bar ${l[0] / BAR + 1}` : `Looping bars ${l[0] / BAR + 1} to ${l[1] / BAR}`
   const at = (t: number) => `bar ${Math.floor(t / BAR) + 1} beat ${(t % BAR) / PPQ + 1}`
@@ -63,6 +62,7 @@ function Desktop() {
   const steps = notes.filter((n) => n.why === 'passing' || n.why === 'neighbor').length
   const [from, to] = act.randomBars(), some = to - from < song.bars
 
+  const random = `Random melody ${s.melody}${some ? `, bar${to - from > 1 ? `s ${from + 1}–${to}` : ` ${from + 1}`}` : ''}`
   return (
     <div className="flex h-dvh flex-col gap-3 p-3">
       <header className="flex flex-wrap items-end gap-x-3 gap-y-2">
@@ -78,7 +78,6 @@ function Desktop() {
             </DialogContent>
           </Dialog>
           <Button variant="secondary" onClick={act.download}><Download />MIDI</Button>
-          <Button variant="secondary" aria-expanded={!s.sideHidden} title={`${s.sideHidden ? 'Show' : 'Hide'} the sidebar (S)`} onClick={() => set({ sideHidden: !s.sideHidden })}>{s.sideHidden ? <PanelRightOpen /> : <PanelRightClose />}{s.sideHidden ? 'Show sidebar' : 'Hide sidebar'}</Button>
         </div>
       </header>
 
@@ -101,12 +100,14 @@ function Desktop() {
           </div>
         </div>
         <Pick label="Random feel" className="w-26" value={s.feel} onChange={(v) => set({ feel: v as Feel })} options={[['calm', 'Calm'], ['medium', 'Medium'], ['busy', 'Busy']]} />
-        <Button variant="secondary" onClick={act.randomise}><Shuffle />{`Random melody ${s.melody}`}{some && `, bar${to - from > 1 ? `s ${from + 1}–${to}` : ` ${from + 1}`}`}</Button>
-        <div className="ml-auto flex gap-2">
+        {/* the bars are not on the button: a longer name could wrap the toolbar and make the piano roll jump */}
+        <Button variant="secondary" onClick={act.randomise} aria-label={random} title={random}><Shuffle />Random melody {s.melody}</Button>
+        <div className="flex gap-2">
           <Button variant="secondary" size="icon" aria-label="Undo" title={`Undo (${cmd}Z)`} disabled={!canUndo()} onClick={undo}><Undo2 /></Button>
           <Button variant="secondary" size="icon" aria-label="Redo" title={`Redo (${cmd}Shift Z)`} disabled={!canRedo()} onClick={redo}><Redo2 /></Button>
           <Button variant="secondary" disabled={!notes.length} onClick={act.clear}><Trash2 />Clear</Button>
         </div>
+        <Button variant="secondary" className="ml-auto" aria-expanded={!s.sideHidden} title={`${s.sideHidden ? 'Show' : 'Hide'} the sidebar (S)`} onClick={() => set({ sideHidden: !s.sideHidden })}>{s.sideHidden ? <PanelRightOpen /> : <PanelRightClose />}{s.sideHidden ? 'Show sidebar' : 'Hide sidebar'}</Button>
       </div>
 
       <main className={`grid min-h-0 flex-1 gap-3 ${s.sideHidden ? 'grid-cols-[minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)_clamp(320px,var(--side),50vw)]'}`} style={{ '--side': `${s.side}px` } as CSSProperties}>

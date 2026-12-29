@@ -11,7 +11,7 @@ import { INSTRUMENTS, PAD, type ChordSound, type Instrument } from './instrument
 import { explain } from './rules/explain.ts'
 import type { Rules } from './rules/rules.ts'
 import { PPQ } from './rules/theory.ts'
-import { endOf, placed, ruleSong, set, useStore, type LoopMode, type Track } from './store.ts'
+import { placed, ruleSong, set, useStore, type Track } from './store.ts'
 
 const cmd = /Mac|iP(hone|ad)/.test(navigator.userAgent) ? '⌘' : 'Ctrl+'
 const STEPS: [string, string][] = [[String(PPQ), '1 beat'], [String(PPQ / 2), '1/2 beat'], [String(PPQ / 3), '1/3 beat'], [String(PPQ / 4), '1/4 beat'], [String(PPQ / 8), '1/8 beat']]
@@ -43,8 +43,6 @@ export function SettingsPanel() {
           <hr />
           <h2 className="font-semibold">Editing</h2>
           <Pick beside label="Grid" value={String(s.step)} onChange={(v) => set({ step: +v })} options={STEPS} />
-          <Pick beside label="Loop" value={s.loopMode} onChange={(v) => set({ loopMode: v as LoopMode, ...(v === 'follow' ? { range: [0, endOf(song)] as [number, number] } : {}) })}
-            options={[['all', `All ${song.bars} bars`], ['follow', "Bar I'm editing"], ['range', 'Picked on ruler'], ['off', 'Off']]} />
           <Toggle label="Hear notes as you edit" note="Plays each note you draw or move." checked={s.hearEdits} onChange={(hearEdits) => set({ hearEdits })} />
           <Toggle label="Show chords as played" note="Brighter blocks on the notes you hear." checked={s.showPlayed} onChange={(showPlayed) => set({ showPlayed })} />
           <Toggle label="Show root notes" note="A lighter shade for each chord's root." checked={s.showRoots} onChange={(showRoots) => set({ showRoots })} />
