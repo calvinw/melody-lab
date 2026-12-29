@@ -88,32 +88,12 @@ smooth. The motif is moved into each new key.
 
 ## 6. Phone version
 
-The same web page with a layout for small touch screens, not a separate app. The rules, sound, undo and saving stay as they
-are. One finger paints; two fingers move around.
+Built on 2026-12-29 (what it does is in PROGRESS.md): fingers, the layout, editing by touch, scrolling and zooming.
 
-Tried on 2026-12-29 at phone size (simulated touch, not a real phone):
+Still to do, to make it more like an app: an icon on the home screen, working offline, and the phone's share menu for MIDI.
 
-- One finger already paints.
-- The piano roll can't be scrolled by touch: two fingers paint notes instead.
-- Upright, the controls fill the top third of the screen, 2 1/2 of the 4 bars fit, and the settings are far below.
-- Sideways, all 4 bars fit, but only about 10 rows.
-- Every button is smaller than the 44 pixels usually advised for fingers.
-- There is no touch way to do what needs a key or right button: copy, paste, repeat, select several, free a note.
-
-**Step 1: fingers.** One finger uses the tool; two fingers scroll, and a second finger landing cancels the note just begun.
-Paint is the tool to start with, One note at a time is on, and rows are taller. The snapped note and its outline must show
-around the finger that covers them.
-
-**Step 2: layout.** The piano roll fills the screen. A bar at the bottom holds Play, Paint, Erase, Select, Undo and melody
-1 or 2. Everything else opens in a sheet from the bottom: Rhythm, Chords, Sound, Rules. It works upright and sideways.
-
-**Step 3: editing by touch.** Tap a note to select it, then a small menu: Copy, Repeat, Free, Delete. Drag to move it. Paste
-goes in the bar that is tapped.
-
-**Step 4: like an app.** Pinch to zoom, an icon on the home screen, working offline, and the phone's share menu for MIDI.
-
-To check on real phones: sound (an iPhone's silent switch can mute web pages), swipes from the screen edge that go back a
-page, and whether playback keeps up while painting.
+To check on real phones, since it has only been tried with simulated touch: sound (an iPhone's silent switch can mute web
+pages), swipes from the screen edge that go back a page, and whether playback keeps up while painting.
 
 ## Still to decide
 

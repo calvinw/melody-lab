@@ -13,6 +13,9 @@ let run: { out: GainNode; tracks: Record<Track, GainNode>; pad: BiquadFilterNode
 
 function context() {
   if (!ac) {
+    // so an iPhone's silent switch doesn't mute it, as it does web pages that say nothing
+    const session = (navigator as { audioSession?: { type: string } }).audioSession
+    if (session) session.type = 'playback'
     ac = new AudioContext()
     speakers = limiter(ac)
     speakers.connect(ac.destination)
@@ -20,6 +23,8 @@ function context() {
   void ac.resume()
   return ac
 }
+/** Gets the sound ready; phones allow that only while a tap is being handled. */
+export const wake = () => { context() }
 /** One note of the pad. */
 function padNote(key: number, at: number, long: number, to: AudioNode) {
   const c = ac!, osc = c.createOscillator(), env = c.createGain()

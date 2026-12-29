@@ -59,7 +59,20 @@ lighter if Show root notes is on. The rest of the key is dark gray, and anything
 **Random melody:** random notes of the key, in calm, medium or busy rhythms. It does not aim for the chords, so the snap
 has something to do.
 
+**Phones and small screens:** the piano roll fills the screen, with Play, the tools and melody 1 or 2 at the bottom, or all
+in one row sideways. Melody, Chords and Settings open in a sheet. One finger uses the tool, two fingers move the view and
+pinch it. Holding a note, or tapping it with Select, selects it and shows Copy, Paste, Repeat, Free, Delete and Done. The
+name of the note shows while a finger covers it. It starts with Paint and One note at a time.
+
+**Scrolling and zooming:** as in LYNX SHARE. Ctrl or Cmd with the wheel, or a pinch, zooms time around the mouse; with Alt,
+the rows. PageUp and PageDown zoom; Shift+1, 2 and 4 show one bar, four bars or all. The view follows the playhead until it
+is scrolled by hand.
+
 ## Decisions, and why
+
+- **The gestures are LYNX's, the code is not.** LYNX SHARE is under the AGPL, so its code was not copied. The sums are in
+  `src/editor/view.ts` and the fingers in `src/editor/fingers.ts`, both without any screen code and with tests, to compare
+  with LYNX's `EditorGestures.h` and `TouchGestures.h` when features go there.
 
 - **The snap is a view of the melody as drawn.** Until 2026-12-29 switching it off made the snapped notes permanent, which
   was simpler. Painting, copying and changing chords made the original worth keeping:

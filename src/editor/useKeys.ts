@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { toggle } from '../player.ts'
 import { holding, redo, set, undo } from '../store.ts'
 import * as act from './actions.ts'
+import { view } from './view.ts'
 
 export function useKeys() {
   useEffect(() => {
@@ -26,6 +27,8 @@ export function useKeys() {
         return on[k] ? run(on[k]) : undefined
       }
       if (e.shiftKey) {
+        const bars = ({ Digit1: 1, Digit2: 4, Digit4: 'all' } as const)[e.code]
+        if (bars) return run(() => view.bars(bars))
         if (onSlider) return
         const on: Record<string, () => void> = {
           ArrowUp: () => act.pitch(1, false), ArrowDown: () => act.pitch(-1, false), ArrowLeft: () => act.shift(-1), ArrowRight: () => act.shift(1),
@@ -36,6 +39,7 @@ export function useKeys() {
       const on: Record<string, () => void> = {
         p: () => set({ tool: 'draw' }), b: () => set({ tool: 'paint' }), d: () => set({ tool: 'erase' }), e: () => set({ tool: 'select' }),
         f: () => act.toggleFree(), 1: () => act.chooseMelody(1), 2: () => act.chooseMelody(2),
+        PageUp: () => view.zoom(1.25), PageDown: () => view.zoom(1 / 1.25),
         Delete: act.removeNotes, Backspace: act.removeNotes,
       }
       if (on[k]) run(() => on[k]())

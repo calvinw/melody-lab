@@ -1,6 +1,7 @@
 // The app's state. `song` and the snap switch can be undone; everything else is a setting. Both are kept in this browser.
 import { useSyncExternalStore } from 'react'
 import { applyRules, DEFAULT_RULES, type Placed, type Rules, type Song } from './rules/rules.ts'
+import { SMALL } from './editor/useMedia.ts'
 import type { ChordStyle } from './rules/comping.ts'
 import type { ChordSound, Instrument } from './instruments.ts'
 import type { Feel } from './rules/generate.ts'
@@ -72,10 +73,12 @@ const saved = (): Partial<State> => {
     return Array.isArray(s.song?.notes) && Array.isArray(s.song?.chords) ? s : {}
   } catch { return {} }
 }
+/** On a phone the brush comes first, one note at a time. */
+const phone = window.matchMedia(SMALL).matches
 let state: State = {
-  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', paint: 'last', single: false, melody: 1, showRoots: false, showPlayed: true, hearEdits: true, tab: 'settings', volume: VOLUME, sounds: { 1: 'epiano', 2: 'flute' }, chordSound: 'pad', side: SIDE,
-  loopMode: 'all', range: [0, BAR], tool: 'draw', lastLen: PPQ, ...saved(),
-  on: { 1: true, 2: true, chords: true }, selected: new Set(), playing: false, trace: NONE, message: '', reveal: null, ghosts: [],
+  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', paint: 'last', single: phone, melody: 1, showRoots: false, showPlayed: true, hearEdits: true, tab: 'settings', volume: VOLUME, sounds: { 1: 'epiano', 2: 'flute' }, chordSound: 'pad', side: SIDE,
+  loopMode: 'all', range: [0, BAR], tool: phone ? 'paint' : 'draw', lastLen: PPQ, ...saved(),
+  on: { 1: true, 2: true, chords: true }, selected: new Set(), playing: false, trace: NONE, message: phone ? 'One finger paints. Two fingers move around and zoom.' : '', reveal: null, ghosts: [],
 }
 /** Undo brings back the snap switch too, so undoing goes back to what was on the screen. */
 interface Step { song: SongState; snap: boolean }

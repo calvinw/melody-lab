@@ -1,21 +1,26 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointer, type ReactNode } from 'react'
-import { hear, position, preview } from '../player.ts'
+import { hear, position, preview, wake } from '../player.ts'
 import { chordHits, type Hit } from '../rules/comping.ts'
 import { paintRhythm } from '../rules/generate.ts'
 import { applyRules } from '../rules/rules.ts'
-import { BAR, chordNotes, inChord, keyLabel, LOW, melodyOf, noteName, pc, PPQ, scaleOver, TOP, toBlocks, type Chord, type Mode, type Note } from '../rules/theory.ts'
+import { BAR, chordNotes, inChord, keyLabel, LOW, melodyOf, noteName, pc, PPQ, scaleOver, TOP, toBlocks, type Chord, type Melody, type Mode, type Note } from '../rules/theory.ts'
 import { endOf, get, hold, holding, live, loopOf, placed, release, ruleSong, set, useStore, workAt, type State } from '../store.ts'
 import { chordColor, LINES, NOTES, ROWS } from './colors.ts'
 import { ChordPicker } from './ChordPicker.tsx'
 import { toggleFree } from './actions.ts'
+import { Fingers, HOLD, type Does } from './fingers.ts'
+import { SMALL, useSmall } from './useMedia.ts'
+import { anchored, BAR_MAX, clamp, follow, ROW_MAX, ROW_MIN, view, wheelZoom } from './view.ts'
 import { carriedOn, lineFor, move, newLine, nextId, paste, resize } from './ops.ts'
 
 /** How far into the next row, in rows, a painting mouse goes before it counts: a shaky hand stays on its row. */
 const SHAKE = 0.25
-const ROW = 18, KEYS = 54, LANE = 34, RULER = 26
-const HEIGHT = (TOP - LOW + 1) * ROW
+/** Sizes in pixels: a row to start with, the piano keys, the chord strip and the bar numbers. */
+const SIZES = { small: { row: 24, KEYS: 40, LANE: 40, RULER: 30 }, large: { row: 18, KEYS: 54, LANE: 34, RULER: 26 } }
+const COUNT = TOP - LOW + 1
 const black = (k: number) => [1, 3, 6, 8, 10].includes(pc(k))
-const yOf = (k: number) => (TOP - k) * ROW
+/** What a press of the mouse or a finger tells the editor. */
+interface Press { clientX: number; clientY: number; button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean }
 
 /** The current melody last, so it is drawn on top and picked first. */
 const stacked = (s: State = get()) => [...placed(s)].sort((a, b) => +(melodyOf(a) === s.melody) - +(melodyOf(b) === s.melody))
@@ -23,8 +28,8 @@ const stacked = (s: State = get()) => [...placed(s)].sort((a, b) => +(melodyOf(a
 const mine = () => (get().melody === 1 ? {} : { melody: get().melody })
 
 /** Each bar's rows: the bar's own color for its chord (lighter for the root, if that is switched on), dark gray for the rest of the key, black outside it. */
-const Grid = memo(function Grid({ width, end, step, chords, tonic, mode, lit, roots, hits }: { width: number; end: number; step: number; chords: (Chord | null)[]; tonic: number; mode: Mode; lit: boolean; roots: boolean; hits: Hit[] }) {
-  const x = (t: number) => (t / end) * width
+const Grid = memo(function Grid({ width, row: ROW, end, step, chords, tonic, mode, lit, roots, hits }: { width: number; row: number; end: number; step: number; chords: (Chord | null)[]; tonic: number; mode: Mode; lit: boolean; roots: boolean; hits: Hit[] }) {
+  const x = (t: number) => (t / end) * width, yOf = (k: number) => (TOP - k) * ROW, HEIGHT = COUNT * ROW, letters = Math.min(16, ROW * 0.72)
   const rows = [], blocks: ReactNode[] = [], lines = [], names: ReactNode[] = [], scales = chords.map((c) => scaleOver(tonic, mode, c))
   for (let k = TOP; k >= LOW; k--) {
     chords.forEach((c, i) => {
@@ -32,7 +37,7 @@ const Grid = memo(function Grid({ width, end, step, chords, tonic, mode, lit, ro
       const struck = hits.filter((h) => h.key === k && Math.floor(h.start / BAR) === i), named = (i + 0.5) * BAR - PPQ / 4
       const fill = tone ? chordColor(i)[roots && pc(k) === c.root ? 'root' : 'chord'] : scales[i].includes(pc(k)) ? ROWS.key : ROWS.outside
       // just left of the middle, between two grid lines, so a note starting on beat 3 doesn't cut the letter in half
-      if (tone || struck.length) names.push(<text key={`${k}-${i}`} data-name={`${k}-${i}`} x={x(named)} y={yOf(k) + 13.5} textAnchor="middle" fontSize={13} fontWeight={600} fill="#fff" fillOpacity={0.25} stroke={struck.some((h) => h.start < named && h.start + h.len > named) ? chordColor(i).played : fill} strokeWidth={5} paintOrder="stroke" pointerEvents="none">{noteName(k)}</text>)
+      if (tone || struck.length) names.push(<text key={`${k}-${i}`} data-name={`${k}-${i}`} x={x(named)} y={yOf(k) + ROW / 2 + letters * 0.35} textAnchor="middle" fontSize={letters} fontWeight={600} fill="#fff" fillOpacity={0.25} stroke={struck.some((h) => h.start < named && h.start + h.len > named) ? chordColor(i).played : fill} strokeWidth={5} paintOrder="stroke" pointerEvents="none">{noteName(k)}</text>)
       for (const h of struck) blocks.push(<rect key={`p${k}-${h.start}`} data-played={`${k}-${i}`} x={x(h.start) + 1.5} y={yOf(k) + 1} width={x(h.len) - 3} height={ROW - 2} rx={3} fill={chordColor(i).played} />)
       rows.push(<rect key={`${k}-${i}`} data-row={`${k}-${i}`} x={x(i * BAR)} y={yOf(k)} width={x(BAR)} height={ROW} fill={fill} />)
     })
@@ -45,6 +50,8 @@ const Grid = memo(function Grid({ width, end, step, chords, tonic, mode, lit, ro
 
 /** One stroke of the Paint tool: where its notes can start, the ones it has laid down, and where the mouse was (`y` in rows from the top). */
 interface Stroke { places: { start: number; len: number }[]; ids: Set<number>; tick: number; y: number }
+const pressAt = (p: { x: number; y: number }): Press => ({ clientX: p.x, clientY: p.y, button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false })
+
 type Gesture =
   | { kind: 'move'; notes: Note[]; ids: Set<number>; shown: Map<number, number>; tick: number; row: number; heard: number | null; armed: boolean }
   | { kind: 'resize'; notes: Note[]; ids: Set<number>; grabbed: Note }
@@ -57,6 +64,13 @@ export function PianoRoll() {
   const scroller = useRef<HTMLDivElement>(null), grid = useRef<SVGSVGElement>(null), head = useRef<HTMLDivElement>(null)
   const gesture = useRef<Gesture | null>(null)
   const [room, setRoom] = useState(900)
+  const small = useSmall(), { row: usual, KEYS, LANE, RULER } = SIZES[small ? 'small' : 'large']
+  // the zoom: a bar's width and a row's height, null until they are changed. `at` runs ahead of the screen, because
+  // several gestures can come between two drawings of it.
+  const [zoom, setZoom] = useState<{ bar: number | null; row: number | null }>({ bar: null, row: null })
+  const at = useRef({ bar: 0, row: 0, left: 0, top: 0, moved: false })
+  const ROW = Math.round(zoom.row ?? usual), HEIGHT = COUNT * ROW, yOf = (k: number) => (TOP - k) * ROW
+  const [landed, setLanded] = useState<string | null>(null), touching = useRef(false), byHand = useRef(false)
   const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
   const pressed = useRef<(number | null)[]>([]) // the notes under the last two presses, for the double click
   const { song } = s, end = endOf(song), notes = stacked(s), loop = loopOf(s)
@@ -64,38 +78,95 @@ export function PianoRoll() {
   const hits = useMemo(() => (s.showPlayed ? chordHits(toBlocks(chords), { voicing, rhythm, bass }) : []), [s.showPlayed, chords, voicing, rhythm, bass])
   // wide enough for the names of a chord's notes beside it
   const narrowest = song.chords.some((c) => c && chordNotes(c).length > 3) ? 172 : 130
-  const width = Math.max(song.bars * narrowest, room - KEYS)
+  const least = (room - KEYS) / song.bars, bar = zoom.bar === null ? Math.max(narrowest, least) : clamp(zoom.bar, least, Math.max(least, BAR_MAX)), width = song.bars * bar
   const x = (t: number) => (t / end) * width
+
+  /** Zooms time and rows, and keeps what was under `from` under `to` (places in the window). */
+  const change = (from: { x: number; y: number }, to: { x: number; y: number }, time: number, rows: number) => {
+    const el = scroller.current!, box = el.getBoundingClientRect(), v = at.current
+    const across = el.clientWidth - KEYS, down = el.clientHeight - LANE - RULER, fits = across / song.bars
+    const nextBar = clamp(v.bar * time, fits, Math.max(fits, BAR_MAX)), nextRow = clamp(v.row * rows, ROW_MIN, ROW_MAX)
+    if (!v.moved) { v.left = el.scrollLeft; v.top = el.scrollTop }
+    v.left = anchored(v.left, v.bar * song.bars, nextBar * song.bars, across, from.x - box.left - KEYS, to.x - box.left - KEYS)
+    v.top = anchored(v.top, Math.round(v.row) * COUNT, Math.round(nextRow) * COUNT, down, from.y - box.top - LANE - RULER, to.y - box.top - LANE - RULER)
+    v.bar = nextBar
+    v.row = nextRow
+    byHand.current = true
+    // the place is set at once, or with a zoom that is still to be drawn
+    if (time === 1 && rows === 1 && !v.moved) { el.scrollLeft = v.left; el.scrollTop = v.top }
+    else {
+      v.moved = true
+      setZoom((z) => ({ bar: time === 1 ? z.bar : nextBar, row: rows === 1 ? z.row : nextRow }))
+    }
+  }
+  useLayoutEffect(() => {
+    const el = scroller.current!, v = at.current
+    v.bar = bar
+    v.row = zoom.row ?? usual
+    if (v.moved) { el.scrollLeft = v.left; el.scrollTop = v.top; v.moved = false }
+  }, [bar, zoom, usual])
+  // the wheel as in LYNX: up and down, Shift sideways, Ctrl (or Cmd, or a trackpad's pinch) zooms time, with Alt the rows
+  const latest = useRef(change)
+  useEffect(() => { latest.current = change })
+  useEffect(() => {
+    const el = scroller.current!
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return
+      e.preventDefault()
+      const p = { x: e.clientX, y: e.clientY }, by = wheelZoom(e.deltaY || e.deltaX)
+      latest.current(p, p, e.altKey ? 1 : by, e.altKey ? by : 1)
+    }
+    const middle = () => { const b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 } }
+    el.addEventListener('wheel', wheel, { passive: false })
+    view.zoom = (by) => latest.current(middle(), middle(), by, 1)
+    view.bars = (n) => {
+      // from the start of the bar at the left edge
+      const v = at.current, b = el.getBoundingClientRect(), edge = b.left + SIZES[window.matchMedia(SMALL).matches ? 'small' : 'large'].KEYS
+      const across = b.left + el.clientWidth - edge, count = get().song.bars, left = v.moved ? v.left : el.scrollLeft, first = Math.floor(left / v.bar + 0.01) * v.bar - left
+      latest.current({ x: n === 'all' ? edge : edge + first, y: b.top }, { x: edge, y: b.top }, across / (n === 'all' ? count : Math.min(n, count)) / v.bar, 1)
+    }
+    return () => el.removeEventListener('wheel', wheel)
+  }, [])
 
   useLayoutEffect(() => {
     const el = scroller.current!
     const watch = new ResizeObserver(() => setRoom(el.clientWidth))
     watch.observe(el)
     // open on the melody, and on the chords as played under it when there is room for both
-    const st = get(), view = el.clientHeight - LANE - RULER, keys = placed().map((n) => n.key)
+    const st = get(), seenHeight = el.clientHeight - LANE - RULER, keys = placed().map((n) => n.key)
     const both = [...keys, ...(st.showPlayed ? chordHits(toBlocks(st.song.chords), st.song).map((h) => h.key) : [])]
     const tall = (k: number[]) => (Math.max(...k) - Math.min(...k) + 1) * ROW
-    const seen = both.length && tall(both) <= view ? both : keys.length ? keys : [69]
-    el.scrollTop = (yOf(Math.max(...seen)) + yOf(Math.min(...seen)) + ROW - view) / 2
+    const seen = both.length && tall(both) <= seenHeight ? both : keys.length ? keys : [69]
+    el.scrollTop = (yOf(Math.max(...seen)) + yOf(Math.min(...seen)) + ROW - seenHeight) / 2
     return () => watch.disconnect()
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only when the page opens
   }, [])
   // a melody moved as a whole stays in view
   useEffect(() => {
     if (!s.reveal) return
-    const el = scroller.current!, view = el.clientHeight - LANE - RULER
+    const el = scroller.current!, high0 = el.clientHeight - LANE - RULER
     let top = yOf(s.reveal[1]), bottom = yOf(s.reveal[0]) + ROW
     // its ghosts too, when there is room for both
     const was = get().ghosts.map((n) => yOf(n.key)), high = Math.min(top, ...was), low = Math.max(bottom, ...was.map((y) => y + ROW))
-    if (low - high <= view - 2 * ROW) { top = high; bottom = low }
-    if (bottom - top > view) el.scrollTop = (top + bottom - view) / 2
+    if (low - high <= high0 - 2 * ROW) { top = high; bottom = low }
+    if (bottom - top > high0) el.scrollTop = (top + bottom - high0) / 2
     else if (top < el.scrollTop) el.scrollTop = top - ROW
-    else if (bottom > el.scrollTop + view) el.scrollTop = bottom - view + ROW
+    else if (bottom > el.scrollTop + high0) el.scrollTop = bottom - high0 + ROW
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only when a melody has been moved
   }, [s.reveal])
+  useEffect(() => { byHand.current = false }, [s.playing])
   useEffect(() => {
     if (!s.playing) return
-    let frame = 0
+    let frame = 0, seen = scroller.current?.scrollLeft ?? 0
     const draw = () => {
-      const p = position()
+      const p = position(), el = scroller.current
+      // the view follows the playhead, until it is moved by hand
+      if (el && Math.abs(el.scrollLeft - seen) > 1) byHand.current = true
+      if (p !== null && el && !gesture.current && !byHand.current) {
+        const left = follow(el.scrollLeft, el.clientWidth - KEYS, (p / end) * width, width)
+        if (Math.abs(left - el.scrollLeft) > 1) el.scrollLeft = left
+      }
+      seen = el?.scrollLeft ?? 0
       if (head.current) {
         head.current.style.opacity = p === null ? '0' : '1'
         if (p !== null) head.current.style.transform = `translateX(${(p / end) * width}px)`
@@ -105,7 +176,7 @@ export function PianoRoll() {
     draw()
     const line = head.current
     return () => { cancelAnimationFrame(frame); if (line) line.style.opacity = '0' }
-  }, [s.playing, end, width])
+  }, [s.playing, end, width, KEYS])
   useEffect(() => {
     const cancel = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || !gesture.current) return
@@ -117,6 +188,11 @@ export function PianoRoll() {
     return () => window.removeEventListener('keydown', cancel)
   }, [])
 
+  /** Plays a note being drawn or moved, and shows its name while a finger covers it. */
+  const sound = (key: number, melody?: Melody) => {
+    hear(key, melody)
+    if (touching.current) setLanded(keyLabel(key))
+  }
   const spot = (e: { clientX: number; clientY: number }) => {
     const r = grid.current!.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top
     return { px, py, tick: Math.max(0, Math.min(end - 1, (px / width) * end)), row: Math.max(LOW, Math.min(TOP, TOP - Math.floor(py / ROW))) }
@@ -173,7 +249,7 @@ export function PianoRoll() {
     const n = placed().find((o) => o.id === note.id)
     if (!n) return
     if (n.key !== n.drawn) set({ trace: new Set([...trace, n.id]) })
-    if (n.key !== sounded) hear(n.key)
+    if (n.key !== sounded) sound(n.key)
   }
   /** Where a stroke of the Paint tool puts its notes: a new rhythm each time, or one length after another. */
   const places = () => {
@@ -182,10 +258,9 @@ export function PianoRoll() {
     return Array.from({ length: Math.ceil(end / lastLen) }, (_, i) => ({ start: i * lastLen, len: Math.min(lastLen, end - i * lastLen) }))
   }
 
-  function down(e: RPointer<SVGSVGElement>) {
+  function down(e: Press, touch = false) {
     if (gesture.current || holding()) return
     const at = spot(e), hit = noteAt(at.px, at.py), st = get(), cmd = e.metaKey || e.ctrlKey
-    e.currentTarget.setPointerCapture(e.pointerId)
     pressed.current = [pressed.current.at(-1) ?? null, hit?.n.id ?? null]
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     if (e.button === 2 || (e.button === 0 && !cmd && st.tool === 'erase')) {
@@ -203,8 +278,10 @@ export function PianoRoll() {
     const shown = () => new Map(placed().map((n) => [n.id, n.key]))
     // the Paint tool always paints, on top of notes too; Shift still drags a copy
     if (hit && (st.tool !== 'paint' || e.shiftKey)) {
-      const ids = st.selected.has(hit.n.id) ? new Set(st.selected) : new Set([hit.n.id])
-      const pick = { selected: st.selected.has(hit.n.id) ? st.selected : new Set<number>(), lastLen: hit.n.len }
+      // without a Ctrl key, a tap with the Select tool adds the note
+      const chosen = touch && st.tool === 'select' ? new Set([...st.selected, hit.n.id]) : st.selected
+      const ids = chosen.has(hit.n.id) ? new Set(chosen) : new Set([hit.n.id])
+      const pick = { selected: chosen.has(hit.n.id) ? chosen : new Set<number>(), lastLen: hit.n.len }
       if (hit.edge && !e.shiftKey) {
         set(pick)
         gesture.current = { kind: 'resize', notes: st.song.notes, ids, grabbed: hit.n }
@@ -219,7 +296,7 @@ export function PianoRoll() {
         return
       }
       set({ ...pick, message: '' })
-      hear(hit.n.key, melodyOf(hit.n))
+      sound(hit.n.key, melodyOf(hit.n))
       gesture.current = { kind: 'move', notes: st.song.notes, ids, shown: shown(), tick: at.tick, row: at.row, heard: hit.n.key, armed: !e.shiftKey }
       return
     }
@@ -235,7 +312,7 @@ export function PianoRoll() {
     live(next, { selected: new Set(), ...workAt(start) })
     const { key, drawn: row } = placed().find((n) => n.id === id)!
     if (key !== row) set({ trace: new Set([id]) })
-    hear(key)
+    sound(key)
     gesture.current = { kind: 'move', notes: next, ids: new Set([id]), shown: new Map([[id, at.row]]), tick: start, row: at.row, heard: key, armed: true }
   }
 
@@ -245,11 +322,12 @@ export function PianoRoll() {
     if (a !== null && a === b && (get().tool === 'draw' || get().tool === 'select')) toggleFree(new Set([a]))
   }
 
-  function drag(e: RPointer<SVGSVGElement>) {
+  function drag(e: Press, over?: SVGSVGElement) {
     const g = gesture.current, at = spot(e), st = get()
     if (!g) {
+      if (!over) return
       const hit = noteAt(at.px, at.py), cmd = e.metaKey || e.ctrlKey
-      e.currentTarget.style.cursor = cmd ? 'crosshair' : st.tool === 'paint' && !e.shiftKey ? 'default' : hit ? (st.tool === 'erase' ? 'not-allowed' : hit.edge ? 'ew-resize' : 'grab') : st.tool === 'select' ? 'crosshair' : 'default'
+      over.style.cursor = cmd ? 'crosshair' : st.tool === 'paint' && !e.shiftKey ? 'default' : hit ? (st.tool === 'erase' ? 'not-allowed' : hit.edge ? 'ew-resize' : 'grab') : st.tool === 'select' ? 'crosshair' : 'default'
       return
     }
     if (g.kind === 'erase') {
@@ -274,7 +352,7 @@ export function PianoRoll() {
       const fresh = placed().filter((n) => g.ids.has(n.id) && n.key !== n.drawn && spots.get(n.id) !== `${n.start}:${n.drawn}`)
       if (fresh.length) set({ trace: new Set([...st.trace, ...fresh.map((n) => n.id)]) })
       const now = placed().find((n) => g.ids.has(n.id))
-      if (now && now.key !== g.heard) { g.heard = now.key; hear(now.key, melodyOf(now)) }
+      if (now && now.key !== g.heard) { g.heard = now.key; sound(now.key, melodyOf(now)) }
     } else {
       if (!g.moved && Math.hypot(at.px - g.x, at.py - g.y) < 4) return
       g.moved = true
@@ -284,7 +362,7 @@ export function PianoRoll() {
       set({ selected: new Set([...g.base, ...inBox]) })
     }
   }
-  function up(e: RPointer<SVGSVGElement>) {
+  function up(keep = true) {
     const g = gesture.current
     gesture.current = null
     if (!g) return
@@ -297,7 +375,55 @@ export function PianoRoll() {
       }
       return
     }
-    release(e.type !== 'pointercancel')
+    release(keep)
+  }
+
+  // fingers: one uses the tool, two move and pinch the view, a long press on a note selects it
+  const does: Does = {
+    press: (p) => { touching.current = true; down(pressAt(p), true) },
+    move: (p) => drag(pressAt(p)),
+    lift: () => { up(); endTouch() },
+    undo: () => { gesture.current = null; setBox(null); release(false); endTouch() },
+    hold(p) {
+      const spotted = spot(pressAt(p)), hit = noteAt(spotted.px, spotted.py)
+      if (!hit) return false
+      set({ selected: new Set([...get().selected, hit.n.id]), message: '' })
+      navigator.vibrate?.(15)
+      return true
+    },
+    view: (from, to, by, axis) => change(from, to, axis === 'time' ? by : 1, axis === 'rows' ? by : 1),
+  }
+  const endTouch = () => { touching.current = false; setLanded(null) }
+  const newest = useRef(does), waiting = useRef(0), fingers = useRef<Fingers | null>(null)
+  useEffect(() => { newest.current = does })
+  useEffect(() => {
+    fingers.current = new Fingers({
+      press: (p) => newest.current.press(p), move: (p) => newest.current.move(p), lift: (p) => newest.current.lift(p), undo: () => newest.current.undo(),
+      hold: (p) => newest.current.hold(p), view: (a, b, by, axis) => newest.current.view(a, b, by, axis),
+    })
+    return () => clearTimeout(waiting.current)
+  }, [])
+  const pointer = {
+    onPointerDown(e: RPointer<SVGSVGElement>) {
+      e.currentTarget.setPointerCapture(e.pointerId)
+      if (e.pointerType !== 'touch') return down(e)
+      fingers.current?.start(e.pointerId, { x: e.clientX, y: e.clientY }, e.timeStamp)
+      clearTimeout(waiting.current)
+      if (fingers.current?.waiting) waiting.current = window.setTimeout(() => fingers.current?.tick(performance.now() + 5), HOLD)
+    },
+    onPointerMove(e: RPointer<SVGSVGElement>) {
+      if (e.pointerType === 'touch') fingers.current?.move(e.pointerId, { x: e.clientX, y: e.clientY }, e.timeStamp)
+      else drag(e, e.currentTarget)
+    },
+    onPointerUp(e: RPointer<SVGSVGElement>) {
+      if (e.pointerType !== 'touch') return up()
+      wake() // an iPhone lets sound start when a finger lifts, not when it lands
+      fingers.current?.end(e.pointerId, { x: e.clientX, y: e.clientY })
+    },
+    onPointerCancel(e: RPointer<SVGSVGElement>) {
+      if (e.pointerType === 'touch') fingers.current?.end(e.pointerId, { x: e.clientX, y: e.clientY }, true)
+      else up(false)
+    },
   }
 
   const part = loop && (loop[0] > 0 || loop[1] < end) ? loop : null
@@ -349,10 +475,12 @@ export function PianoRoll() {
   }
 
   return (
-    <div ref={scroller} className="relative h-full overflow-auto rounded-lg border border-white/10 bg-[#1d282f] select-none" data-testid="scroller">
+    <div className="relative h-full">
+    {landed && <p className="pointer-events-none absolute top-20 left-1/2 z-30 -translate-x-1/2 rounded-full bg-foreground px-4 py-1 text-lg font-bold text-background shadow-lg" data-testid="landed">{landed}</p>}
+    <div ref={scroller} className="relative h-full overflow-auto overscroll-contain rounded-lg border border-white/10 bg-[#1d282f] select-none" data-testid="scroller">
       <div className="relative" style={{ width: KEYS + width }}>
         <div className="sticky top-0 z-20 flex bg-[#1d282f]">
-          <div className="sticky left-0 z-10 flex items-start bg-[#26333b] px-1.5 pt-2.5 text-[11px] text-muted-foreground" style={{ width: KEYS, height: LANE + RULER }}>Chords</div>
+          <div className="sticky left-0 z-10 flex items-start bg-[#26333b] px-1.5 pt-2.5 text-[11px] text-muted-foreground" style={{ width: KEYS, height: LANE + RULER }}>{!small && 'Chords'}</div>
           <div style={{ width }}>
             <div className="relative" style={{ height: LANE }}>
               {song.chords.map((c, i) => <ChordPicker key={i} bar={i} chord={c} left={x(i * BAR)} width={x(BAR)} />)}
@@ -366,13 +494,13 @@ export function PianoRoll() {
         <div className="flex">
           <div className="sticky left-0 z-10 shrink-0" style={{ width: KEYS, height: HEIGHT }}>
             {Array.from({ length: TOP - LOW + 1 }, (_, i) => TOP - i).map((k) => (
-              <div key={k} onPointerDown={() => preview(k)} className={`flex items-center justify-end border-b border-[#9a9ea8]/40 pr-1.5 text-[11px] ${black(k) ? 'bg-[#141519] text-[#8b909c]' : 'bg-[#d9dce2] text-[#2a2c33]'} ${pc(k) === 0 ? 'font-bold' : ''}`} style={{ height: ROW }}>{keyLabel(k)}</div>
+              <div key={k} onPointerDown={() => preview(k)} className={`flex items-center justify-end border-b border-[#9a9ea8]/40 pr-1.5 text-[11px] ${black(k) ? 'bg-[#141519] text-[#8b909c]' : 'bg-[#d9dce2] text-[#2a2c33]'} ${pc(k) === 0 ? 'font-bold' : ''}`} style={{ height: ROW, fontSize: Math.min(11, ROW - 2) }}>{(ROW >= 13 || pc(k) === 0) && keyLabel(k)}</div>
             ))}
           </div>
           <div className="relative" style={{ width, height: HEIGHT }}>
             <svg ref={grid} width={width} height={HEIGHT} className="block touch-none" role="img" aria-label={`Piano roll with ${notes.length} notes`} data-testid="grid"
-              onPointerDown={down} onPointerMove={drag} onPointerUp={up} onPointerCancel={up} onDoubleClick={twice} onContextMenu={(e) => e.preventDefault()}>
-              <Grid width={width} end={end} step={s.step} chords={song.chords} tonic={song.tonic} mode={song.mode} lit={s.rules.snap} roots={s.showRoots} hits={hits} />
+              {...pointer} onDoubleClick={twice} onContextMenu={(e) => e.preventDefault()}>
+              <Grid width={width} row={ROW} end={end} step={s.step} chords={song.chords} tonic={song.tonic} mode={song.mode} lit={s.rules.snap} roots={s.showRoots} hits={hits} />
               {part && <><rect x={0} y={0} width={x(part[0])} height={HEIGHT} fill="#000" fillOpacity={0.35} /><rect x={x(part[1])} y={0} width={width - x(part[1])} height={HEIGHT} fill="#000" fillOpacity={0.35} /></>}
               {s.ghosts.length > 0 && (
                 // a new key for each move starts the fade again
@@ -389,7 +517,7 @@ export function PianoRoll() {
                   <g key={n.id} data-note={n.id} data-key={n.key} data-why={n.why} data-melody={melodyOf(n)}>
                     {on && <rect x={x(n.start) + 1} y={yOf(n.key) + 1} width={w} height={ROW - 2} rx={3} fill="none" stroke="#000" strokeWidth={5} />}
                     <rect x={x(n.start) + 1} y={yOf(n.key) + 1} width={w} height={ROW - 2} rx={3} fill={NOTES[melodyOf(n)]} stroke={on ? '#fff' : '#141519'} strokeWidth={on ? 2 : 1} />
-                    {pile > 1 && <text data-pile={pile} x={x(n.start) + 5} y={yOf(n.key) + 13} fontSize={11} fontWeight={700} fill="#141519" pointerEvents="none">×{pile}</text>}
+                    {pile > 1 && <text data-pile={pile} x={x(n.start) + 5} y={yOf(n.key) + ROW / 2 + 4} fontSize={Math.min(11, ROW - 3)} fontWeight={700} fill="#141519" pointerEvents="none">×{pile}</text>}
                     {n.why === 'free' && <circle cx={x(n.start) + w - 5} cy={yOf(n.key) + ROW / 2} r={2.5} fill="#141519" pointerEvents="none" />}
                   </g>
                 )
@@ -410,6 +538,7 @@ export function PianoRoll() {
           </div>
         </div>
       </div>
+    </div>
     </div>
   )
 }
