@@ -39,6 +39,9 @@ export interface State {
   chordSound: ChordSound
   /** the sidebar's width in pixels */
   side: number
+  /** how many times as fast a rhythm goes when played live, and how much of its place each note sounds for */
+  liveSpeed: number
+  liveLength: number
   /** the C that the computer's Z key plays */
   keysFrom: number
   /** a MIDI keyboard plays along */
@@ -81,7 +84,7 @@ const saved = (): Partial<State> => {
 /** On a phone the brush comes first, one note at a time. */
 const phone = window.matchMedia(SMALL).matches
 let state: State = {
-  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', paint: 'last', single: phone, melody: 1, showRoots: false, showPlayed: true, hearEdits: true, tab: 'settings', sideHidden: false, keysFrom: 60, midiKeys: false, volume: VOLUME, sounds: { 1: 'epiano', 2: 'flute' }, chordSound: 'pad', side: SIDE,
+  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', paint: 'last', single: phone, melody: 1, showRoots: false, showPlayed: true, hearEdits: true, tab: 'settings', sideHidden: false, liveSpeed: 2, liveLength: 1, keysFrom: 60, midiKeys: false, volume: VOLUME, sounds: { 1: 'epiano', 2: 'flute' }, chordSound: 'pad', side: SIDE,
   loop: null, tool: phone ? 'paint' : 'draw', lastLen: PPQ, ...saved(),
   on: { 1: true, 2: true, chords: true }, selected: new Set(), playing: false, trace: NONE, message: phone ? 'One finger paints. Two fingers move around and zoom.' : '', reveal: null, ghosts: [],
 }

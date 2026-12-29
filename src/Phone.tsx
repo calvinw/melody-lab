@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import * as act from './editor/actions.ts'
 import { ChordsPanel } from './editor/ChordsPanel.tsx'
 import { NOTES } from './editor/colors.ts'
+import { LivePanel } from './editor/LivePanel.tsx'
 import { PianoRoll } from './editor/PianoRoll.tsx'
 import { Pick } from './editor/Pick.tsx'
 import { useMedia } from './editor/useMedia.ts'
@@ -113,6 +114,7 @@ function MelodyPanel() {
       <h2 className="font-semibold">Paint</h2>
       <Pick beside label="Rhythm" value={s.paint} onChange={(v) => set({ paint: v as State['paint'], tool: s.tool === 'live' ? 'live' : 'paint' })} options={[['last', 'Last length'], ...feels]} />
       <hr />
+      {s.tool === 'live' && <LivePanel />}
       <h2 className="font-semibold">Random melody</h2>
       <Pick beside label="Feel" value={s.feel} onChange={(v) => set({ feel: v as Feel })} options={feels.map((f) => f)} />
       <Button variant="secondary" onClick={act.randomise}><Shuffle />{`Random melody ${s.melody}`}{some && `, bar${to - from > 1 ? `s ${from + 1}–${to}` : ` ${from + 1}`}`}</Button>

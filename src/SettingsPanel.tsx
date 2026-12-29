@@ -4,6 +4,7 @@ import { Slider } from '@/components/ui/slider'
 import * as act from './editor/actions.ts'
 import { chordColor, NOTES, ROWS } from './editor/colors.ts'
 import { canMidi } from './editor/hands.ts'
+import { LivePanel } from './editor/LivePanel.tsx'
 import { Knob } from './editor/Knob.tsx'
 import { Pick } from './editor/Pick.tsx'
 import { Toggle } from './editor/Toggle.tsx'
@@ -35,6 +36,7 @@ export function SettingsPanel() {
   const allFree = s.selected.size > 0 && notes.filter((n) => s.selected.has(n.id)).every((n) => n.free)
   return (
     <>
+          {s.tool === 'live' && !small && <LivePanel />}
           <h2 className="font-semibold">Song</h2>
           <Pick beside label="Length" value={String(song.bars)} onChange={(v) => act.setBars(+v as 4 | 8)} options={[['4', '4 bars'], ['8', '8 bars']]} />
           <div className="grid h-8 grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-2 text-sm">

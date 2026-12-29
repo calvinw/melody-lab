@@ -130,7 +130,9 @@ export function playRhythm(places: { start: number; len: number }[], total: numb
   const c = context(), began = c.currentTime, perTick = () => 60 / get().bpm / PPQ
   // only the place in the bar counts, as the song may go from bar to bar meanwhile
   const place = () => (position() ?? (c.currentTime - began) / perTick()) % BAR
-  let last = place(), now = last, done = now + PPQ / 4
+  let last = place(), now = last
+  // the note at once is not followed by another right on its heels
+  let done = now + Math.min(PPQ / 4, Math.min(...places.slice(1).map((p, i) => p.start - places[i].start)) / 2)
   const play = (len: number, wait: number) => { const at = c.currentTime + wait; playLive(strike(len, wait), 'hand', at, len * perTick()) }
   clearInterval(rhythm)
   play((due(places, total, done, now + total + PPQ)[0]?.at ?? now + PPQ) - now, 0)

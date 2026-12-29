@@ -50,6 +50,10 @@ export function randomMelody(song: Song, fromBar: number, toBar: number, feel: F
   })
 }
 
+/** A rhythm for playing live: `speed` times as fast, and each note sounding for `part` of its place. It fills whole bars. */
+export function liveRhythm(feel: Feel, bars: number, speed: number, part: number, rand: () => number = Math.random): { start: number; len: number }[] {
+  return paintRhythm(feel, bars * speed, rand).map((p) => ({ start: p.start / speed, len: (p.len / speed) * part }))
+}
 /** The notes of a rhythm, repeated every `total` ticks, that start after `from` and no later than `to`. */
 export function due<T extends { start: number }>(places: T[], total: number, from: number, to: number): { at: number; place: T }[] {
   const out: { at: number; place: T }[] = []

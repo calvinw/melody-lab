@@ -2,7 +2,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type Point
 import { X } from 'lucide-react'
 import { endLive, goLive, hear, letGo, playLive, playRhythm, position, preview, wake } from '../player.ts'
 import { chordHits, type Hit } from '../rules/comping.ts'
-import { paintRhythm, type Feel } from '../rules/generate.ts'
+import { liveRhythm, paintRhythm, type Feel } from '../rules/generate.ts'
 import { applyRules } from '../rules/rules.ts'
 import { BAR, chordNotes, chordTones, inChord, keyLabel, LOW, melodyOf, nearest, noteName, pc, PPQ, scaleOver, TOP, toBlocks, type Chord, type Melody, type Mode, type Note } from '../rules/theory.ts'
 import { endOf, get, hold, holding, live, loopOf, placed, release, ruleSong, set, useStore, type State } from '../store.ts'
@@ -228,7 +228,7 @@ export function PianoRoll() {
       return show(step)
     }
     if (g) return
-    playRhythm(paintRhythm(paint as Feel, bars), bars * BAR, (len) => {
+    playRhythm(liveRhythm(paint as Feel, bars, get().liveSpeed, get().liveLength), bars * BAR, (len) => {
       show(len)
       return (gesture.current as Gesture & { kind: 'live' }).key
     })
@@ -275,7 +275,7 @@ export function PianoRoll() {
       if (!playing) goLive(Math.min(home, song.bars - 1))
       steady.current = paint !== 'last'
       // a rhythm goes on while any key is held, on the one pressed last
-      if (steady.current) return playRhythm(paintRhythm(paint as Feel, song.bars), song.bars * BAR, (len, wait) => strikeKey([...down0.current.keys()].at(-1)!, len, keyTick(wait)))
+      if (steady.current) return playRhythm(liveRhythm(paint as Feel, song.bars, get().liveSpeed, get().liveLength), song.bars * BAR, (len, wait) => strikeKey([...down0.current.keys()].at(-1)!, len, keyTick(wait)))
     }
     if (!steady.current) playLive(strikeKey(id, step, keyTick()), id)
   }

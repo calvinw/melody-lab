@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import cases from './cases.json'
 import { chordHits, type ChordRhythm } from './comping.ts'
-import { due, paintRhythm, randomMelody, type Feel } from './generate.ts'
+import { due, liveRhythm, paintRhythm, randomMelody, type Feel } from './generate.ts'
 import { applyRules, DEFAULT_RULES } from './rules.ts'
 import { BAR, buildChords, inChord, chordAt, NAMES, pc, PPQ, PROGRESSIONS, scaleOver, seventh, toBlocks, triad, voicings, type Chord, type ChordType, type Mode } from './theory.ts'
 
@@ -134,4 +134,15 @@ it('repeats a rhythm for playing live', () => {
   expect(at(3, 3)).toEqual([])
   expect(at(4.5, 6.9)).toEqual([])
   expect(at(10, 12)).toEqual([11, 12])
+})
+
+it('plays a live rhythm faster and shorter, and still fills the bars', () => {
+  for (const feel of ['calm', 'medium', 'busy'] as Feel[])
+    for (const speed of [1, 2, 3, 4]) {
+      const full = liveRhythm(feel, 4, speed, 1, () => 0.3), short = liveRhythm(feel, 4, speed, 0.25, () => 0.3)
+      expect(full.reduce((t, p) => t + p.len, 0)).toBeCloseTo(4 * BAR)
+      expect(full.length / speed).toBeCloseTo(paintRhythm(feel, 4, () => 0.3).length, -1)
+      expect(short.map((p) => p.start)).toEqual(full.map((p) => p.start))
+      expect(short[0].len).toBeCloseTo(full[0].len / 4)
+    }
 })
