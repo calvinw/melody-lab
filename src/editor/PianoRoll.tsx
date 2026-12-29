@@ -377,12 +377,16 @@ export function PianoRoll() {
                   {s.ghosts.map((n) => <rect key={n.id} data-ghost={n.key} x={x(n.start) + 1.5} y={yOf(n.key) + 1.5} width={Math.max(4, x(n.len) - 2.5)} height={ROW - 3} rx={3} fill={NOTES[melodyOf(n)]} fillOpacity={0.35} stroke={NOTES[melodyOf(n)]} strokeDasharray="4 3" />)}
                 </g>
               )}
-              {notes.map((n) => {
+              {notes.map((n, i) => {
+                // notes in one box look like one, so the top one says how many there are
+                const same = (o: Note) => o.key === n.key && o.start === n.start
+                const pile = notes.slice(i + 1).some(same) ? 1 : notes.filter(same).length
                 const on = s.selected.has(n.id), w = Math.max(4, x(n.len) - 1.5)
                 return (
                   <g key={n.id} data-note={n.id} data-key={n.key} data-why={n.why} data-melody={melodyOf(n)}>
                     {on && <rect x={x(n.start) + 1} y={yOf(n.key) + 1} width={w} height={ROW - 2} rx={3} fill="none" stroke="#000" strokeWidth={5} />}
                     <rect x={x(n.start) + 1} y={yOf(n.key) + 1} width={w} height={ROW - 2} rx={3} fill={NOTES[melodyOf(n)]} stroke={on ? '#fff' : '#141519'} strokeWidth={on ? 2 : 1} />
+                    {pile > 1 && <text data-pile={pile} x={x(n.start) + 5} y={yOf(n.key) + 13} fontSize={11} fontWeight={700} fill="#141519" pointerEvents="none">×{pile}</text>}
                     {n.why === 'free' && <circle cx={x(n.start) + w - 5} cy={yOf(n.key) + ROW / 2} r={2.5} fill="#141519" pointerEvents="none" />}
                   </g>
                 )
