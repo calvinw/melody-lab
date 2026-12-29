@@ -1,7 +1,6 @@
 // Plays the melody and chords with Web Audio. It reads the song a moment ahead of the sound, so edits are heard at once.
 import { limiter, playNote, type ChordSound } from './instruments.ts'
-import { padKeys } from './midi.ts'
-import { BAR, chordAt, chordName, melodyOf, PPQ, toBlocks, type Chord, type Melody } from './rules/theory.ts'
+import { BAR, chordAt, chordName, melodyOf, padKeys, PPQ, toBlocks, type Chord, type Melody } from './rules/theory.ts'
 import { endOf, get, loopOf, placed, set, type Track } from './store.ts'
 
 const SLICE = PPQ / 8, AHEAD = 0.12, CHORD_LEVEL = 0.27, CHORD_BOOST = 2.4, PAD_TONE = 1600

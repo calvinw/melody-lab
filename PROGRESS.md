@@ -29,7 +29,7 @@ and a volume knob; all are on when the page opens. Random melody fills only the 
 **Hearing edits:** a note sounds as it is drawn or moved, during playback too. Hear notes as you edit switches this off.
 
 **Row colors:** each bar's chord has its own color, in the order green, yellow, blue, purple, then round again; its root is
-lighter if Show root notes is on. The rest of the key is dark gray, and anything outside it is black. Each chord row has its note's name near the middle of the bar. Notes are colored by melody and have no names on them.
+lighter if Show root notes is on. The rest of the key is dark gray, and anything outside it is black. The notes a chord is actually played with are brighter blocks (Show chords as played switches them off). Each chord row has its note's name near the middle of the bar. Notes are colored by melody and have no names on them.
 
 **Rules:**
 - Snap to chords: a note goes to the nearest chord note where it starts; a tie goes down. Notes that start together keep

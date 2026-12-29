@@ -36,6 +36,8 @@ export const LOW = 40, TOP = 91
 export const keyLabel = (key: number) => NAMES[pc(key)] + Math.floor(key / 12)
 export const chordName = (c: Chord) => NAMES[c.root] + c.type
 export const chordTones = (c: Chord) => CHORD_TYPES[c.type].tones.map((t) => pc(c.root + t))
+/** The keys that sound when a chord is played, from its root up. */
+export const padKeys = (c: Chord) => CHORD_TYPES[c.type].tones.map((t) => 48 + c.root + t)
 export const inChord = (c: Chord, key: number) => chordTones(c).includes(pc(key))
 export const chordAt = (blocks: ChordBlock[], tick: number) =>
   blocks.find((b) => tick >= b.start && tick < b.start + b.len)?.chord ?? null

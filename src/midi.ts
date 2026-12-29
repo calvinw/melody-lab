@@ -1,7 +1,5 @@
 // A standard MIDI file: tempo, each melody and the chords on their own tracks.
-import { CHORD_TYPES, melodyOf, PPQ, type Chord, type ChordBlock, type Melody, type Note } from './rules/theory.ts'
-
-export const padKeys = (c: Chord) => CHORD_TYPES[c.type].tones.map((t) => 48 + c.root + t)
+import { melodyOf, padKeys, PPQ, type ChordBlock, type Melody, type Note } from './rules/theory.ts'
 
 const text = (s: string) => [...new TextEncoder().encode(s)]
 const u32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]

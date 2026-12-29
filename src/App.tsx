@@ -149,6 +149,7 @@ export default function App() {
           <Pick beside label="Loop" value={s.loopMode} onChange={(v) => set({ loopMode: v as LoopMode, ...(v === 'follow' ? { range: [0, endOf(song)] as [number, number] } : {}) })}
             options={[['all', `All ${song.bars} bars`], ['follow', "Bar I'm editing"], ['range', 'Picked on ruler'], ['off', 'Off']]} />
           <Toggle label="Hear notes as you edit" note="Plays each note you draw or move." checked={s.hearEdits} onChange={(hearEdits) => set({ hearEdits })} />
+          <Toggle label="Show chords as played" note="Brighter blocks on the notes you hear." checked={s.showPlayed} onChange={(showPlayed) => set({ showPlayed })} />
           <Toggle label="Show root notes" note="A lighter shade for each chord's root." checked={s.showRoots} onChange={(showRoots) => set({ showRoots })} />
           <hr />
           <h2 className="font-semibold">Sound</h2>
@@ -165,6 +166,7 @@ export default function App() {
           <hr />
           <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs text-muted-foreground" aria-label="Colors">
             {s.showRoots && <li className="flex items-center gap-2"><Swatches of="root" />Chord's root</li>}
+            {s.showPlayed && <li className="flex items-center gap-2"><Swatches of="played" />Chord as played</li>}
             <li className="flex items-center gap-2"><Swatches of="chord" />Chord notes</li>
             <li className="flex items-center gap-2"><span className="h-3 w-5 shrink-0 rounded-sm border border-white/15" style={{ background: ROWS.key }} />In the key</li>
             <li className="flex items-center gap-2"><span className="h-3 w-5 shrink-0 rounded-sm border border-white/15" style={{ background: ROWS.outside }} />Outside the key</li>
@@ -182,6 +184,6 @@ export default function App() {
 }
 
 /** The four chord colors side by side, for the color key. */
-function Swatches({ of }: { of: 'root' | 'chord' }) {
+function Swatches({ of }: { of: 'root' | 'chord' | 'played' }) {
   return <span className="flex h-3 shrink-0 overflow-hidden rounded-sm">{[0, 1, 2, 3].map((i) => <span key={i} className="w-2.5" style={{ background: chordColor(i)[of] }} />)}</span>
 }
