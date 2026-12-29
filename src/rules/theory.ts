@@ -4,7 +4,7 @@ export const PPQ = 960
 export const BAR = PPQ * 4
 
 export type Mode = 'major' | 'minor'
-export type ChordType = '' | 'm' | '7' | 'm7' | 'maj7' | 'dim' | 'sus4' | 'sus2'
+export type ChordType = '' | 'm' | '7' | 'm7' | 'maj7' | 'dim' | 'm7♭5' | 'sus4' | 'sus2'
 export interface Chord { root: number; type: ChordType }
 export interface ChordBlock { start: number; len: number; chord: Chord }
 /** A `free` note is outside the rules: it stays exactly where it was put. */
@@ -23,6 +23,7 @@ export const CHORD_TYPES: Record<ChordType, { tones: number[]; label: string }> 
   m7: { tones: [0, 3, 7, 10], label: 'minor 7' },
   maj7: { tones: [0, 4, 7, 11], label: 'major 7' },
   dim: { tones: [0, 3, 6], label: 'diminished' },
+  'm7♭5': { tones: [0, 3, 6, 10], label: 'half diminished 7' },
   sus4: { tones: [0, 5, 7], label: 'sus4' },
   sus2: { tones: [0, 2, 7], label: 'sus2' },
 }
@@ -36,8 +37,40 @@ export const LOW = 40, TOP = 91
 export const keyLabel = (key: number) => NAMES[pc(key)] + Math.floor(key / 12)
 export const chordName = (c: Chord) => NAMES[c.root] + c.type
 export const chordTones = (c: Chord) => CHORD_TYPES[c.type].tones.map((t) => pc(c.root + t))
-/** The keys that sound when a chord is played, from its root up. */
-export const padKeys = (c: Chord) => CHORD_TYPES[c.type].tones.map((t) => 48 + c.root + t)
+/** Which note of a chord is lowest: its root, its 3rd, its 5th, or whichever keeps it closest to the chord before. */
+export type Voicing = 'root' | 'first' | 'second' | 'smooth'
+/** A chord's keys with its lowest `up` notes moved to the top; the lowest key left is from 48 to 59. */
+function inverted(c: Chord, up: number): number[] {
+  const tones = CHORD_TYPES[c.type].tones, keys = [...tones.slice(up), ...tones.slice(0, up).map((t) => t + 12)].map((t) => 48 + c.root + t)
+  const down = keys[0] > 59 ? 12 : 0
+  return keys.map((k) => k - down)
+}
+/** How far apart two chords are: each note's way to the nearest note of the other chord, added up. */
+const apart = (a: number[], b: number[]) => {
+  const way = (from: number[], to: number[]) => from.reduce((sum, k) => sum + Math.min(...to.map((t) => Math.abs(t - k))), 0)
+  return way(a, b) + way(b, a)
+}
+/** The keys each chord is played with. Smooth starts from the root; a tie goes to the inversion with fewer notes moved up. */
+export function voicings(chords: (Chord | null)[], voicing: Voicing = 'root'): number[][] {
+  let before: number[] | null = null
+  return chords.map((c) => {
+    if (!c) return []
+    if (voicing !== 'smooth') return inverted(c, { root: 0, first: 1, second: 2 }[voicing])
+    const last: number[] | null = before
+    const all = CHORD_TYPES[c.type].tones.map((_, up) => inverted(c, up))
+    before = last ? all.reduce((best, k) => (apart(last, k) < apart(last, best) ? k : best)) : all[0]
+    return before
+  })
+}
+/** A plain chord with the key's 7th added; any other chord stays as it is. */
+export function seventh(c: Chord, tonic: number, mode: Mode): Chord {
+  const type: ChordType = c.type === 'm' ? 'm7' : c.type === 'dim' ? 'm7♭5' : c.type !== '' ? c.type
+    : SCALES[mode].includes(pc(c.root + 11 - tonic)) ? 'maj7' : '7'
+  return { ...c, type }
+}
+/** The chord without its 7th. */
+export const triad = (c: Chord): Chord =>
+  ({ ...c, type: ({ '7': '', maj7: '', m7: 'm', 'm7♭5': 'dim' } as Partial<Record<ChordType, ChordType>>)[c.type] ?? c.type })
 export const inChord = (c: Chord, key: number) => chordTones(c).includes(pc(key))
 export const chordAt = (blocks: ChordBlock[], tick: number) =>
   blocks.find((b) => tick >= b.start && tick < b.start + b.len)?.chord ?? null

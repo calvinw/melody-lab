@@ -1,6 +1,6 @@
 # Melody Lab: progress so far
 
-Last updated 2026-12-28. How to run it and where the code lives are in [README.md](README.md).
+Last updated 2026-12-29. How to run it and where the code lives are in [README.md](README.md).
 
 ## What it is for
 
@@ -14,11 +14,19 @@ and separate from this project.
 progression have their own tab in the sidebar, which shows the real chord names. Tempo, MIDI
 export.
 
+**Chord style,** on the same tab: Sevenths adds the key's 7th to each chord (notes snap to it too). Inversion plays the
+chords from the root, the 3rd or the 5th, or Smooth, where each stays as close as it can to the one before. It changes the
+sound, the bright blocks and the MIDI file, not where notes snap.
+
 **Looping:** all bars, the bar being edited, a stretch picked on the ruler, or off. Drag across the bar numbers for a new
 loop, drag either end to change it, or click a bar to loop it.
 
 **Editing:** draw, paint, select and delete tools; move, lengthen, move a whole melody up or down (its drawn shape shifts, then the rules fit it again), with ghosts of the old places that fade out, copy, paste, repeat, octave and pitch steps, undo and
 redo. Keys follow LYNX SHARE and FL Studio (the Shortcuts button lists them). Work is kept in the browser.
+
+**Paint rhythm:** the Paint tool lays down notes as long as the last one, or a calm, medium or busy rhythm at the heights
+the mouse draws, new with each stroke. A rhythm makes one line: it takes the place of what the current melody had there.
+A stroke that starts on a note moves that note instead.
 
 **Two melodies:** keys or buttons 1 and 2 choose which melody new notes go to, and move selected notes to it. Each has its
 own color, its own MIDI track, and its own instrument: electric piano, flute, clarinet, guitar, soft

@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { CHORD_TYPES, chordName, chordNotes, diatonic, NAMES, type Chord, type ChordType } from '../rules/theory.ts'
+import { CHORD_TYPES, chordName, chordNotes, diatonic, NAMES, seventh, type Chord, type ChordType } from '../rules/theory.ts'
 import { useStore } from '../store.ts'
 import { chordColor } from './colors.ts'
 import { setChord } from './actions.ts'
@@ -19,7 +19,7 @@ export function ChordPicker({ bar, chord, left, width }: { bar: number; chord: C
       <PopoverContent align="start" className="w-80">
         <p className="font-medium">Chord in bar {bar + 1}</p>
         <div className="grid grid-cols-4 gap-1.5">
-          {diatonic(song.tonic, song.mode).map((d) => (
+          {diatonic(song.tonic, song.mode).map((d) => (song.sevenths ? { ...d, chord: seventh(d.chord, song.tonic, song.mode) } : d)).map((d) => (
             <Button key={d.roman} size="sm" variant={chord && chordName(chord) === chordName(d.chord) ? 'default' : 'secondary'} onClick={() => setChord(bar, d.chord)}>
               {chordName(d.chord)}<span className="text-xs opacity-75">{d.roman}</span>
             </Button>

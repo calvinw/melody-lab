@@ -13,6 +13,21 @@ const RHYTHMS: Record<Feel, number[][]> = {
 const ENDINGS = [[2, 2, 4], [1, 1, 2, 4], [2, 6], [3, 1, 4]]
 const LOW = 57, HIGH = 81, LEAP = 5
 
+/** The notes' places when one bar's rhythm is laid down from `at`. */
+function lay(rhythm: number[], at: number) {
+  return rhythm.flatMap((e) => {
+    const start = at, len = (Math.abs(e) * PPQ) / 2
+    at += len
+    return e > 0 ? [{ start, len }] : []
+  })
+}
+/** Places for painted notes: two one-bar rhythms in turn, without rests, so there is a note wherever the mouse goes. */
+export function paintRhythm(feel: Feel, bars: number, rand: () => number = Math.random): { start: number; len: number }[] {
+  const full = RHYTHMS[feel].filter((r) => r.every((e) => e > 0)), a = Math.floor(rand() * full.length)
+  const b = (a + 1 + Math.floor(rand() * (full.length - 1))) % full.length
+  return Array.from({ length: bars }, (_, bar) => lay(full[bar % 2 ? b : a], bar * BAR)).flat()
+}
+
 /** New notes for the bars from `fromBar` up to `toBar`. */
 export function randomMelody(song: Song, fromBar: number, toBar: number, feel: Feel, rand: () => number = Math.random): Omit<Note, 'id'>[] {
   const pick = <T,>(list: T[]) => list[Math.floor(rand() * list.length)]
@@ -22,11 +37,7 @@ export function randomMelody(song: Song, fromBar: number, toBar: number, feel: F
   const slots: { start: number; len: number }[] = []
   for (let bar = fromBar; bar < toBar; bar++) {
     const last = bar === toBar - 1 && toBar - fromBar > 1
-    let at = bar * BAR
-    for (const e of last ? pick(ENDINGS) : (bar - fromBar) % 2 ? b : a) {
-      if (e > 0) slots.push({ start: at, len: (e * PPQ) / 2 })
-      at += (Math.abs(e) * PPQ) / 2
-    }
+    slots.push(...lay(last ? pick(ENDINGS) : (bar - fromBar) % 2 ? b : a, bar * BAR))
   }
 
   // the pitches: any note of the key, up to a fourth from the one before

@@ -3,9 +3,9 @@ import { useSyncExternalStore } from 'react'
 import { applyRules, DEFAULT_RULES, type Placed, type Rules, type Song } from './rules/rules.ts'
 import type { ChordSound, Instrument } from './instruments.ts'
 import type { Feel } from './rules/generate.ts'
-import { BAR, buildChords, PPQ, PROGRESSIONS, toBlocks, type Chord, type Melody, type Mode, type Note } from './rules/theory.ts'
+import { BAR, buildChords, PPQ, PROGRESSIONS, toBlocks, type Chord, type Melody, type Mode, type Note, type Voicing } from './rules/theory.ts'
 
-export interface SongState { tonic: number; mode: Mode; progression: string; bars: 4 | 8; chords: (Chord | null)[]; notes: Note[] }
+export interface SongState { tonic: number; mode: Mode; progression: string; bars: 4 | 8; chords: (Chord | null)[]; notes: Note[]; sevenths?: boolean; voicing?: Voicing }
 export type Tool = 'draw' | 'paint' | 'erase' | 'select'
 export type Tab = 'settings' | 'chords'
 export type Track = Melody | 'chords'
@@ -16,6 +16,8 @@ export interface State {
   bpm: number
   step: number
   feel: Feel
+  /** the rhythm the Paint tool lays down, or notes as long as the last one */
+  paint: Feel | 'last'
   /** the melody new notes go to */
   melody: Melody
   /** give each chord's root its own shade in the piano roll */
@@ -67,7 +69,7 @@ const saved = (): Partial<State> => {
   } catch { return {} }
 }
 let state: State = {
-  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', melody: 1, showRoots: false, showPlayed: true, hearEdits: true, tab: 'settings', volume: VOLUME, sounds: { 1: 'epiano', 2: 'flute' }, chordSound: 'pad', side: SIDE,
+  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', paint: 'last', melody: 1, showRoots: false, showPlayed: true, hearEdits: true, tab: 'settings', volume: VOLUME, sounds: { 1: 'epiano', 2: 'flute' }, chordSound: 'pad', side: SIDE,
   loopMode: 'all', range: [0, BAR], tool: 'draw', lastLen: PPQ, ...saved(),
   on: { 1: true, 2: true, chords: true }, selected: new Set(), playing: false, trace: false, message: '', reveal: null, ghosts: [],
 }

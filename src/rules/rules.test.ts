@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import cases from './cases.json'
-import { randomMelody, type Feel } from './generate.ts'
+import { paintRhythm, randomMelody, type Feel } from './generate.ts'
 import { applyRules, DEFAULT_RULES } from './rules.ts'
-import { BAR, buildChords, inChord, chordAt, NAMES, pc, PPQ, PROGRESSIONS, scaleOver, toBlocks, type Chord, type ChordType, type Mode } from './theory.ts'
+import { BAR, buildChords, inChord, chordAt, NAMES, pc, PPQ, PROGRESSIONS, scaleOver, seventh, toBlocks, triad, voicings, type Chord, type ChordType, type Mode } from './theory.ts'
 
 const parse = (s: string): Chord | null => {
   const m = /^([A-G]♯?)(.*)$/.exec(s)
@@ -54,4 +54,31 @@ it('writes random melodies in the key, which the rules then fit to the chords', 
           }
   expect(moved).toBeGreaterThan(0)
   expect(stepping).toBeGreaterThan(0)
+})
+
+it('adds the 7th that is in the key, and takes it off again', () => {
+  const names = (s: string, tonic: number, mode: Mode) => s.split(' ').map((c) => seventh(parse(c)!, tonic, mode)).map((c) => NAMES[c.root] + c.type).join(' ')
+  expect(names('C Dm Em F G Am Bdim', 0, 'major')).toBe('Cmaj7 Dm7 Em7 Fmaj7 G7 Am7 Bm7♭5')
+  expect(names('Am F C G E Gsus4', 9, 'minor')).toBe('Am7 Fmaj7 Cmaj7 G7 E7 Gsus4')
+  for (const c of 'C Dm Bdim'.split(' ').map((n) => parse(n)!)) expect(triad(seventh(c, 0, 'major'))).toEqual(c)
+})
+
+it('plays chords from the root, inverted, or close to the chord before', () => {
+  const chords = ['Am', 'F', 'C', 'G'].map(parse)
+  expect(voicings(chords)).toEqual([[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]])
+  expect(voicings(chords, 'first')).toEqual([[48, 52, 57], [57, 60, 65], [52, 55, 60], [59, 62, 67]])
+  expect(voicings(chords, 'second')).toEqual([[52, 57, 60], [48, 53, 57], [55, 60, 64], [50, 55, 59]])
+  expect(voicings(chords, 'smooth')).toEqual([[57, 60, 64], [57, 60, 65], [55, 60, 64], [55, 59, 62]])
+  expect(voicings([chords[0], null, chords[1]], 'smooth')).toEqual([[57, 60, 64], [], [57, 60, 65]])
+})
+
+it('fills every bar with a painted rhythm, two bars in turn', () => {
+  for (const feel of ['calm', 'medium', 'busy'] as Feel[])
+    for (let i = 0; i < 50; i++) {
+      const places = paintRhythm(feel, 4)
+      places.forEach((p, k) => expect(p.start + p.len).toBe(places[k + 1]?.start ?? 4 * BAR))
+      const bar = (b: number) => places.filter((p) => Math.floor(p.start / BAR) === b).map((p) => p.start - b * BAR).join()
+      expect(bar(0)).toBe(bar(2))
+      expect(bar(0)).not.toBe(bar(1))
+    }
 })

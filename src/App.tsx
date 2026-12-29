@@ -1,11 +1,9 @@
-import { useId, type CSSProperties, type ReactNode } from 'react'
+import { type CSSProperties, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Brush, ChevronsDown, ChevronsUp, Download, Eraser, Keyboard, Magnet, Pencil, Play, Redo2, Shuffle, Square, SquareDashedMousePointer, Trash2, Undo2, Unlink } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
-import { Label } from '@/components/ui/label'
 import { Slider } from '@/components/ui/slider'
-import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import * as act from './editor/actions.ts'
 import { chordColor, NOTES, ROWS } from './editor/colors.ts'
@@ -14,6 +12,7 @@ import { PianoRoll } from './editor/PianoRoll.tsx'
 import { Knob } from './editor/Knob.tsx'
 import { Pick } from './editor/Pick.tsx'
 import { SideHandle } from './editor/SideHandle.tsx'
+import { Toggle } from './editor/Toggle.tsx'
 import { useKeys } from './editor/useKeys.ts'
 import { INSTRUMENTS, PAD, type ChordSound, type Instrument } from './instruments.ts'
 import { toggle } from './player.ts'
@@ -45,18 +44,6 @@ const KEYS: [string, string][] = [
   [`${cmd} Enter`, 'Loop around the selected notes'], ['Space', 'Play or stop'], [`${cmd}Z  ${cmd}Shift Z`, 'Undo, redo'], ['1  2', 'Draw in melody 1 or 2; selected notes move to it'], ['P  B  E  D', 'Draw, Paint, Select, Delete tools'],
 ]
 
-function Toggle({ label, note, checked, disabled, onChange }: { label: string; note?: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
-  const id = useId()
-  return (
-    <div className="flex items-start justify-between gap-3">
-      <div className="grid gap-0.5">
-        <Label htmlFor={id} className={disabled ? 'opacity-50' : ''}>{label}</Label>
-        {note && <p className={`text-xs text-muted-foreground ${disabled ? 'opacity-50' : ''}`}>{note}</p>}
-      </div>
-      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
-    </div>
-  )
-}
 /** Turns one part on or off: a circle, filled while the part is on. */
 function PartButton({ track, name, on }: { track: Track; name: string; on: boolean }) {
   return (
@@ -107,6 +94,7 @@ export default function App() {
         <ToggleGroup type="single" variant="outline" spacing={0} value={s.tool} onValueChange={(v) => v && set({ tool: v as Tool })} aria-label="Tool">
           {TOOLS.map(([t, name, key, icon]) => <ToggleGroupItem key={t} value={t} title={`${name} (${key})`} className="gap-1.5 data-[state=on]:bg-foreground data-[state=on]:text-background">{icon}{name}</ToggleGroupItem>)}
         </ToggleGroup>
+        <Pick label="Paint rhythm" className="w-32" value={s.paint} onChange={(v) => set({ paint: v as State['paint'], tool: 'paint' })} options={[['last', 'Last length'], ['calm', 'Calm'], ['medium', 'Medium'], ['busy', 'Busy']]} />
         <div className="grid gap-1">
           <span id="melody" className="text-xs text-muted-foreground">Melody</span>
           <ToggleGroup type="single" variant="outline" spacing={0} value={String(s.melody)} aria-labelledby="melody" onValueChange={(v) => act.chooseMelody((+v || s.melody) as Melody)}>

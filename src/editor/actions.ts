@@ -4,8 +4,8 @@ import { chordProgram, INSTRUMENTS, type ChordSound, type Instrument } from '../
 import { midiFile } from '../midi.ts'
 import type { Placed } from '../rules/rules.ts'
 import { randomMelody } from '../rules/generate.ts'
-import { BAR, buildChords, LOW, melodyOf, NAMES, PROGRESSIONS, TOP, type Chord, type Melody, type Mode } from '../rules/theory.ts'
-import { edit, endOf, get, holding, inside, loopOf, placed, ruleSong, set, workAt, type Track } from '../store.ts'
+import { BAR, buildChords, LOW, melodyOf, NAMES, PROGRESSIONS, seventh, TOP, triad, type Chord, type Melody, type Mode, type Progression, type Voicing } from '../rules/theory.ts'
+import { edit, endOf, get, holding, inside, loopOf, placed, ruleSong, set, workAt, type SongState, type Track } from '../store.ts'
 import { around, copy, mark, setFree, settle, move, nextId, nudgePitch, paste, quantize, repeatAt, translate, type Clip } from './ops.ts'
 
 let clipboard: Clip = []
@@ -155,12 +155,21 @@ export function setMode(mode: Mode) {
   const { song } = get()
   if (mode === song.mode) return
   const p = PROGRESSIONS[mode][0]
-  edit({ mode, progression: p.id, chords: buildChords(p, song.tonic, song.bars) })
+  edit({ mode, progression: p.id, chords: chordsFor(p, { ...song, mode }) })
 }
 export function setProgression(id: string) {
   const { song } = get(), p = PROGRESSIONS[song.mode].find((x) => x.id === id)
-  if (p) edit({ progression: id, chords: buildChords(p, song.tonic, song.bars) })
+  if (p) edit({ progression: id, chords: chordsFor(p, song) })
 }
+/** A progression's chords in the song's key, with sevenths if they are on. */
+export const chordsFor = (p: Progression, { tonic, mode, bars, sevenths }: Pick<SongState, 'tonic' | 'mode' | 'sevenths'> & { bars: number }) =>
+  buildChords(p, tonic, bars).map((c) => (c && sevenths ? seventh(c, tonic, mode) : c))
+/** Off: a progression goes back to how it is written, and chords picked by hand lose their 7ths. */
+export function setSevenths(sevenths: boolean) {
+  const { song } = get(), p = PROGRESSIONS[song.mode].find((x) => x.id === song.progression)
+  edit({ sevenths, chords: p ? chordsFor(p, { ...song, sevenths }) : song.chords.map((c) => c && (sevenths ? seventh(c, song.tonic, song.mode) : triad(c))) })
+}
+export const setVoicing = (voicing: Voicing) => edit({ voicing })
 export function setBars(bars: 4 | 8) {
   const { song } = get()
   if (bars === song.bars) return
@@ -178,7 +187,7 @@ export function setChord(bar: number, chord: Chord | null) {
 export function download() {
   const s = get(), notes = placed(s)
   if (!notes.length) return say('Draw a melody first.')
-  const url = URL.createObjectURL(new Blob([midiFile(notes, ruleSong(s.song).blocks, s.bpm, endOf(s.song), { 1: INSTRUMENTS[s.sounds[1]].program, 2: INSTRUMENTS[s.sounds[2]].program, chords: chordProgram(s.chordSound) })], { type: 'audio/midi' }))
+  const url = URL.createObjectURL(new Blob([midiFile(notes, ruleSong(s.song).blocks, s.bpm, endOf(s.song), { 1: INSTRUMENTS[s.sounds[1]].program, 2: INSTRUMENTS[s.sounds[2]].program, chords: chordProgram(s.chordSound) }, s.song.voicing)], { type: 'audio/midi' }))
   const a = document.createElement('a')
   a.href = url
   a.download = `melody ${NAMES[s.song.tonic].replace('♯', ' sharp')} ${s.song.mode}.mid`
