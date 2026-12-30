@@ -55,6 +55,10 @@ export function SettingsPanel() {
           <h2 className="font-semibold">Sound</h2>
           {([1, 2] as const).map((m) => <Pick beside key={m} label={`Melody ${m}`} before={<><Knob track={m} name={`Melody ${m}`} color={NOTES[m]} /><PartButton track={m} name={`Melody ${m}`} on={s.on[m]} /></>} value={s.sounds[m]} onChange={(v) => act.setSound(m, v as Instrument)} options={Object.entries(INSTRUMENTS).map(([k, i]) => [k, i.label])} />)}
           <Pick beside label="Chords" before={<><Knob track="chords" name="Chords" color="#7fb0e6" /><PartButton track="chords" name="Chords" on={s.on.chords} /></>} value={s.chordSound} onChange={(v) => act.setChordSound(v as ChordSound)} options={[['pad', PAD.label], ...Object.entries(INSTRUMENTS).map(([k, i]): [string, string] => [k, i.label])]} />
+          <Toggle label="MIDI out" note={canMidi ? 'Plays another program, such as LYNX with Serum, instead of the sounds here. Melody 1 is on MIDI channel 1, melody 2 on 2, the chords on 3.' : 'This browser has no MIDI. Chrome does.'} checked={canMidi && s.midiOut} disabled={!canMidi} onChange={(midiOut) => { wake(); set({ midiOut }) }} />
+          {canMidi && s.midiOut && (s.ports.length
+            ? <Pick beside label="Port" value={s.ports.some((p) => p.id === s.midiPort) ? s.midiPort : ''} onChange={(midiPort) => set({ midiPort })} options={s.ports.map((p) => [p.id, p.name] as const)} />
+            : <p className="text-xs text-muted-foreground">No port yet. On a Mac, open Audio MIDI Setup, choose Window, Show MIDI Studio, double-click IAC Driver and tick “Device is online”.</p>)}
           <hr />
           <h2 className="font-semibold">Rules</h2>
           <Toggle label="Snap to chords" note="Notes go to the nearest colored row. Off shows them as you drew them." checked={rules.snap} onChange={act.setSnap} />

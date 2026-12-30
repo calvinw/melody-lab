@@ -46,6 +46,11 @@ export interface State {
   keysFrom: number
   /** a MIDI keyboard plays along */
   midiKeys: boolean
+  /** notes go to another program over this MIDI port instead of sounding here */
+  midiOut: boolean
+  midiPort: string
+  /** the MIDI ports there are now */
+  ports: { id: string; name: string }[]
   /** the sidebar is put away */
   sideHidden: boolean
   /** the stretch marked on the bar numbers, in ticks; null loops the whole song */
@@ -84,9 +89,9 @@ const saved = (): Partial<State> => {
 /** On a phone the brush comes first, one note at a time. */
 const phone = window.matchMedia(SMALL).matches
 let state: State = {
-  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', paint: 'last', single: phone, melody: 1, showRoots: false, showPlayed: true, hearEdits: true, tab: 'settings', sideHidden: false, liveSpeed: 2, liveLength: 1, keysFrom: 60, midiKeys: false, volume: VOLUME, sounds: { 1: 'epiano', 2: 'flute' }, chordSound: 'pad', side: SIDE,
+  song: firstSong, rules: DEFAULT_RULES, bpm: 96, step: PPQ / 2, feel: 'medium', paint: 'last', single: phone, melody: 1, showRoots: false, showPlayed: true, hearEdits: true, tab: 'settings', sideHidden: false, liveSpeed: 2, liveLength: 1, keysFrom: 60, midiKeys: false, midiOut: false, midiPort: '', volume: VOLUME, sounds: { 1: 'epiano', 2: 'flute' }, chordSound: 'pad', side: SIDE,
   loop: null, tool: phone ? 'paint' : 'draw', lastLen: PPQ, ...saved(),
-  on: { 1: true, 2: true, chords: true }, selected: new Set(), playing: false, trace: NONE, message: phone ? 'One finger paints. Two fingers move around and zoom.' : '', reveal: null, ghosts: [],
+  on: { 1: true, 2: true, chords: true }, selected: new Set(), playing: false, trace: NONE, message: phone ? 'One finger paints. Two fingers move around and zoom.' : '', reveal: null, ghosts: [], ports: [],
 }
 /** Undo brings back the snap switch too, so undoing goes back to what was on the screen. */
 interface Step { song: SongState; snap: boolean }
@@ -103,7 +108,7 @@ export function set(change: Partial<State>) {
   listeners.forEach((l) => l())
 }
 function save() {
-  const { on: _o, selected: _s, playing: _p, trace: _t, message: _m, reveal: _r, ghosts: _g, ...keep } = state
+  const { on: _o, selected: _s, playing: _p, trace: _t, message: _m, reveal: _r, ghosts: _g, ports: _q, ...keep } = state
   try { localStorage.setItem(KEY, JSON.stringify(keep)) } catch { /* private window: nothing is kept */ }
 }
 window.addEventListener('pagehide', save)

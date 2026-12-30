@@ -73,6 +73,10 @@ The computer's keys play too, laid out as in FL Studio (Z to M, and Q to I an oc
 keys), and so does a MIDI keyboard once it is switched on in Settings. Keys play in the bar where the song is, and don't
 move it; while it is stopped, in the framed bar (left and right arrows change it). Several keys sound together.
 
+**MIDI out:** switched on under Sound, everything that would sound goes to another program over a MIDI port instead: melody 1
+on channel 1, melody 2 on 2, the chords on 3, as hard as the part's knob is up. Notes leave 30 ms early with their exact
+time, stopping ends them all, and it goes on while the window is behind the other program's.
+
 **Phones and small screens:** the piano roll fills the screen, with Play, the tools and melody 1 or 2 at the bottom, or all
 in one row sideways. Melody, Chords and Settings open in a sheet. One finger uses the tool, two fingers move the view and
 pinch it. Holding a note, or tapping it with Select, selects it and shows Copy, Paste, Repeat, Free, Delete and Done. The
